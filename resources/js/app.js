@@ -810,6 +810,15 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     /* ------------------------------------------------------------------ */
+    /* Delegated print triggers (CSP-safe replacement for inline onclick) */
+    /* ------------------------------------------------------------------ */
+    document.addEventListener('click', (event) => {
+        if (event.target.closest('[data-print]')) {
+            window.print();
+        }
+    });
+
+    /* ------------------------------------------------------------------ */
     /* Keyboard "/" shortcut to focus queue or table search inputs        */
     /* ------------------------------------------------------------------ */
     document.addEventListener('keydown', (event) => {

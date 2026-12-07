@@ -126,4 +126,6 @@ return [
         'table' => 'failed_jobs',
     ],
 
+    'cron_fallback' => (bool) env('QUEUE_CRON_FALLBACK', true),
+
 ];

@@ -43,7 +43,7 @@ Route::get('/', function () {
 Route::middleware('guest')->group(function () {
     Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('login', [AuthenticatedSessionController::class, 'store'])
-        ->middleware('throttle:10,1');
+        ->middleware('throttle:login');
 
     Route::get('register', [RegisteredUserController::class, 'create'])->name('register');
     Route::post('register', [RegisteredUserController::class, 'store'])
@@ -74,7 +74,9 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::get('settings/profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::patch('settings/password', [ProfileController::class, 'updatePassword'])->name('password.change');
+    Route::patch('settings/password', [ProfileController::class, 'updatePassword'])
+        ->middleware('throttle:5,1')
+        ->name('password.change');
 
     /*
     | Notifications

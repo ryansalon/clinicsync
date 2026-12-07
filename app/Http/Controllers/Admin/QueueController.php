@@ -107,27 +107,33 @@ class QueueController extends Controller
     public function store(StoreWalkInRequest $request): RedirectResponse
     {
         $user = $request->user();
-        $patient = $this->createWalkInPatient($request);
+        $physician = Physician::findOrFail((int) $request->input('physician_id'));
+
+        [$patient, $appointment] = SequenceGenerator::retryTransaction(function () use ($request, $user, $physician): array {
+            $patient = $this->createWalkInPatient($request);
+
+            $appointment = $this->appointments->book(
+                $patient,
+                $physician,
+                [
+                    'appointment_date' => (string) $request->input('appointment_date'),
+                    'start_time' => (string) $request->input('start_time'),
+                    'source' => 'walk_in',
+                    'status' => Appointment::STATUS_CONFIRMED,
+                    'chief_complaint' => $request->input('chief_complaint'),
+                    'reason' => $request->input('reason'),
+                    'booked_by' => $user->id,
+                ],
+            );
+
+            return [$patient, $appointment];
+        });
 
         AuditLogger::log($user, 'user.created', $patient->user, null, [
             'role' => Role::Patient->value,
             'patient_number' => $patient->patient_number,
             'source' => 'walk_in',
         ]);
-
-        $appointment = $this->appointments->book(
-            $patient,
-            Physician::findOrFail((int) $request->input('physician_id')),
-            [
-                'appointment_date' => (string) $request->input('appointment_date'),
-                'start_time' => (string) $request->input('start_time'),
-                'source' => 'walk_in',
-                'status' => Appointment::STATUS_CONFIRMED,
-                'chief_complaint' => $request->input('chief_complaint'),
-                'reason' => $request->input('reason'),
-                'booked_by' => $user->id,
-            ],
-        );
 
         AuditLogger::log($user, 'appointment.walk_in_registered', $appointment, null, $appointment->toArray());
 
@@ -141,36 +147,34 @@ class QueueController extends Controller
      */
     private function createWalkInPatient(StoreWalkInRequest $request): Patient
     {
-        return SequenceGenerator::retryTransaction(function () use ($request): Patient {
-            $latestNumber = Patient::query()
-                ->orderByDesc('id')
-                ->lockForUpdate()
-                ->value('patient_number');
+        $latestNumber = Patient::query()
+            ->orderByDesc('id')
+            ->lockForUpdate()
+            ->value('patient_number');
 
-            $patientNumber = SequenceGenerator::next($latestNumber, 'PT-');
-            $providedEmail = trim((string) $request->input('email', ''));
-            $email = $providedEmail !== ''
-                ? $providedEmail
-                : strtolower(str_replace('-', '', $patientNumber)).'@walkin.clinicsync.local';
+        $patientNumber = SequenceGenerator::next($latestNumber, 'PT-');
+        $providedEmail = trim((string) $request->input('email', ''));
+        $email = $providedEmail !== ''
+            ? $providedEmail
+            : strtolower(str_replace('-', '', $patientNumber)).'@walkin.clinicsync.local';
 
-            $patientUser = User::create([
-                'name' => trim((string) $request->input('patient_name')),
-                'email' => $email,
-                'phone' => $request->input('phone') ?: null,
-                'password' => Str::password(32),
-                'is_active' => true,
-            ]);
+        $patientUser = User::create([
+            'name' => trim((string) $request->input('patient_name')),
+            'email' => $email,
+            'phone' => $request->input('phone') ?: null,
+            'password' => Str::password(32),
+            'is_active' => true,
+        ]);
 
-            $patientUser->assignRole(Role::Patient->value);
+        $patientUser->assignRole(Role::Patient->value);
 
-            $patient = $patientUser->patient()->create([
-                'patient_number' => $patientNumber,
-                'date_of_birth' => (string) $request->input('date_of_birth'),
-                'sex' => (string) $request->input('sex'),
-            ]);
+        $patient = $patientUser->patient()->create([
+            'patient_number' => $patientNumber,
+            'date_of_birth' => (string) $request->input('date_of_birth'),
+            'sex' => (string) $request->input('sex'),
+        ]);
 
-            return $patient->load('user');
-        });
+        return $patient->load('user');
     }
 
     /**
@@ -220,6 +224,12 @@ class QueueController extends Controller
     public function call(Request $request, Appointment $appointment): RedirectResponse
     {
         Gate::authorize('update', $appointment);
+
+        if (! in_array($appointment->status, [Appointment::STATUS_PENDING, Appointment::STATUS_CONFIRMED], true)) {
+            return redirect()
+                ->route('admin.queue.index', ['date' => $request->input('date', $request->query('date', $appointment->appointment_date->toDateString()))])
+                ->withErrors(['appointment' => 'Only pending or confirmed appointments can be called forward.']);
+        }
 
         $appointment->update([
             'called_at' => now(),

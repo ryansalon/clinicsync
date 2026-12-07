@@ -10,7 +10,7 @@
 
     <x-page-header title="My medical records" description="Read-only clinical summary of your outpatient chart and prescriptions.">
         <x-slot:actions>
-            <button type="button" class="btn btn-secondary no-print" onclick="window.print()">
+            <button type="button" class="btn btn-secondary no-print" data-print>
                 <x-icon name="document" class="h-4 w-4" />
                 Print records
             </button>

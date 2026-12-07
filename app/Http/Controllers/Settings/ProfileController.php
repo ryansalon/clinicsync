@@ -7,6 +7,7 @@ use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -35,7 +36,7 @@ class ProfileController extends Controller
         $rules = [
             'name' => ['required', 'string', 'max:250'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
         ];
 
         if ($user->patient !== null) {
@@ -122,6 +123,7 @@ class ProfileController extends Controller
 
         return $disk->response($path, null, [
             'Cache-Control' => 'private, max-age=3600',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
@@ -139,9 +141,16 @@ class ProfileController extends Controller
 
         $user->update(['password' => $request->string('password')]);
 
-        // Invalidate "remember me" tokens on every other device so a stolen
-        // session cannot survive a password change.
+        // Invalidate "remember me" tokens and active sessions on every other device
+        // so a stolen session cannot survive a password change.
         Auth::logoutOtherDevices((string) $request->input('password'));
+
+        if (config('session.driver') === 'database') {
+            DB::table(config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->where('id', '!=', $request->session()->getId())
+                ->delete();
+        }
 
         AuditLogger::log($user, 'user.password_changed', $user);
 

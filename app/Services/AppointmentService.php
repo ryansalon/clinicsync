@@ -8,7 +8,9 @@ use App\Models\Physician;
 use App\Notifications\AppointmentCancelledNotification;
 use App\Notifications\AppointmentConfirmedNotification;
 use App\Notifications\AppointmentRescheduledNotification;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AppointmentService
 {
@@ -22,13 +24,22 @@ class AppointmentService
     public function book(Patient $patient, Physician $physician, array $data): Appointment
     {
         $appointment = SequenceGenerator::retryTransaction(function () use ($patient, $physician, $data) {
-            // Validation ran before the transaction; re-check the daily limit
-            // here so a concurrent booking can never slip past it.
+            // Validation ran before the transaction; re-check daily capacity and
+            // slot occupancy under the physician row lock so concurrent bookings
+            // can never double-book a time slot or exceed the daily limit.
             $this->availability->guardCapacity($physician, $data['appointment_date']);
 
-            $queueNumber = $this->nextQueueNumber($data['appointment_date']);
             $start = $data['start_time'];
+            $startNormalized = Carbon::parse($start)->format('H:i:s');
             $end = $this->resolveEndTime($start, $physician);
+
+            if ($this->availability->hasConflict($physician, $data['appointment_date'], $startNormalized, $end)) {
+                throw ValidationException::withMessages([
+                    'start_time' => 'The selected slot is already booked. Please choose another time.',
+                ]);
+            }
+
+            $queueNumber = $this->nextQueueNumber($data['appointment_date']);
 
             $appointment = Appointment::create([
                 'patient_id' => $patient->id,
@@ -95,11 +106,20 @@ class AppointmentService
             // be re-shuffled by the patient who already holds a slot on it.
             $this->availability->guardCapacity($physician, $date, $appointment->id);
 
+            $startNormalized = Carbon::parse($data['start_time'])->format('H:i:s');
+            $end = $this->resolveEndTime($data['start_time'], $physician);
+
+            if ($this->availability->hasConflict($physician, $date, $startNormalized, $end, $appointment->id)) {
+                throw ValidationException::withMessages([
+                    'start_time' => 'The selected slot is already booked. Please choose another time.',
+                ]);
+            }
+
             $appointment->update([
                 'physician_id' => $physician->id,
                 'appointment_date' => $date,
                 'start_time' => $data['start_time'],
-                'end_time' => $this->resolveEndTime($data['start_time'], $physician),
+                'end_time' => $end,
                 'queue_number' => $this->nextQueueNumber($date, $appointment->id),
                 'status' => Appointment::STATUS_PENDING,
                 'handled_by' => $handledBy,

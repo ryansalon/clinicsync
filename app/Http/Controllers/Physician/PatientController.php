@@ -29,7 +29,8 @@ class PatientController extends Controller
             'encounters' => $patient->encounters()
                 ->with(['physician.user', 'vitals', 'prescriptions'])
                 ->latest('encountered_at')
-                ->get(),
+                ->paginate(15)
+                ->withQueryString(),
             'appointments' => $patient->appointments()
                 ->with('physician.user')
                 ->orderByDesc('appointment_date')

@@ -9,7 +9,9 @@ use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -43,7 +45,16 @@ class NewPasswordController extends Controller
         $status = Password::reset(
             $request->only('email', 'password', 'password_confirmation', 'token'),
             function (User $resetUser, string $password) use (&$user) {
-                $resetUser->forceFill(['password' => $password])->save();
+                $resetUser->forceFill([
+                    'password' => $password,
+                    'remember_token' => Str::random(60),
+                ])->save();
+
+                if (config('session.driver') === 'database') {
+                    DB::table(config('session.table', 'sessions'))
+                        ->where('user_id', $resetUser->id)
+                        ->delete();
+                }
 
                 $user = $resetUser;
 
@@ -54,6 +65,12 @@ class NewPasswordController extends Controller
         if ($status !== Password::PASSWORD_RESET) {
             throw ValidationException::withMessages([
                 'email' => __($status),
+            ]);
+        }
+
+        if (! $user->is_active) {
+            return redirect()->route('login')->withErrors([
+                'email' => 'This account has been suspended. Please contact the administrator.',
             ]);
         }
 

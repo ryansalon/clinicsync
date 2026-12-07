@@ -31,7 +31,7 @@
                 Export CSV
             </a>
 
-            <button type="button" class="btn btn-secondary no-print" onclick="window.print()">
+            <button type="button" class="btn btn-secondary no-print" data-print>
                 <x-icon name="document" class="h-4 w-4" />
                 Print
             </button>
@@ -55,7 +55,7 @@
             </div>
             <div class="ledger-cell">
                 <p class="stat-label">Consultations</p>
-                <p class="stat-value">{{ $encounters->count() }}</p>
+                <p class="stat-value">{{ $encounterCount }}</p>
             </div>
         </div>
         <div class="ledger-strip sm:grid-cols-3 xl:col-span-5">
@@ -197,7 +197,8 @@
         </div>
     </div>
 
-    {{-- Consultations --}}
+    {{-- Consultations (administrators only — encounter diagnoses are clinical data) --}}
+    @if ($canViewClinicalEncounters)
     <div class="card mb-6">
         <div class="card-header flex flex-wrap items-center justify-between gap-2">
             <h2 class="section-title">Consultations recorded</h2>
@@ -268,6 +269,7 @@
             </table>
         </div>
     </div>
+    @endif
 
     {{-- Queue listing --}}
     <div class="card">

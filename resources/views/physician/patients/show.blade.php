@@ -308,7 +308,7 @@
     <section class="card mt-6">
         <div class="card-header flex items-center justify-between gap-2">
             <x-card-title>Consultation history</x-card-title>
-            <span class="cs-num font-mono text-xs text-meta">{{ $encounters->count() }} {{ \Illuminate\Support\Str::plural('visit', $encounters->count()) }}</span>
+            <span class="cs-num font-mono text-xs text-meta">{{ $encounters->total() }} {{ \Illuminate\Support\Str::plural('visit', $encounters->total()) }}</span>
         </div>
         <div class="card-body p-0">
             @if ($encounters->isNotEmpty())
@@ -396,6 +396,11 @@
                         </article>
                     @endforeach
                 </div>
+                @if ($encounters->hasPages())
+                    <div class="border-t border-hairline px-5 py-3">
+                        {{ $encounters->links() }}
+                    </div>
+                @endif
             @else
                 <div class="p-6">
                     <x-empty icon="clipboard-check" title="No consultation notes yet."

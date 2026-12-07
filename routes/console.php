@@ -25,4 +25,4 @@ Schedule::command('queue:work', [
     ->everyMinute()
     ->withoutOverlapping()
     ->onOneServer()
-    ->when(fn () => (bool) env('QUEUE_CRON_FALLBACK', true));
+    ->when(fn () => (bool) config('queue.cron_fallback', true));

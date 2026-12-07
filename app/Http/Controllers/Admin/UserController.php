@@ -23,7 +23,9 @@ class UserController extends Controller
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('q', ''));
-        $role = $request->query('role');
+        $rawRole = $request->query('role');
+        $validRole = is_string($rawRole) ? Role::tryFrom($rawRole) : null;
+        $role = $validRole?->value;
 
         $users = User::query()
             ->with(['patient', 'physician', 'roles'])
@@ -33,7 +35,7 @@ class UserController extends Controller
                     ->where('name', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%"));
             })
-            ->when($role !== null && $role !== '', fn ($query) => $query->role($role))
+            ->when($validRole !== null, fn ($query) => $query->role($validRole->value))
             ->orderBy('name')
             ->paginate(20)
             ->withQueryString();
@@ -103,7 +105,12 @@ class UserController extends Controller
             return back()->withErrors(['user' => 'You cannot change your own account status.']);
         }
 
-        $user->update(['is_active' => ! $user->is_active]);
+        $nextActive = ! $user->is_active;
+
+        $user->forceFill([
+            'is_active' => $nextActive,
+            ...($nextActive ? [] : ['remember_token' => null]),
+        ])->save();
 
         if (! $user->is_active && config('session.driver') === 'database') {
             DB::table(config('session.table', 'sessions'))

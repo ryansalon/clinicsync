@@ -72,9 +72,12 @@ class AppointmentController extends Controller
     public function store(StoreAppointmentRequest $request): RedirectResponse
     {
         $user = $request->user();
+        $patient = $user->patient;
+
+        abort_if($patient === null, 404);
 
         $appointment = $this->appointments->book(
-            $user->patient,
+            $patient,
             Physician::findOrFail((int) $request->input('physician_id')),
             [
                 'appointment_date' => (string) $request->input('appointment_date'),
@@ -100,7 +103,7 @@ class AppointmentController extends Controller
         $request->validate([
             'physician_id' => ['required', 'integer', 'exists:physicians,id'],
             'date' => ['required', 'date'],
-            'appointment_id' => ['nullable', 'integer', 'exists:appointments,id'],
+            'appointment_id' => ['nullable', 'integer'],
         ]);
 
         $physician = Physician::findOrFail((int) $request->query('physician_id'));
@@ -108,9 +111,12 @@ class AppointmentController extends Controller
         $exceptAppointmentId = null;
 
         if ($request->filled('appointment_id')) {
-            $appointment = Appointment::findOrFail((int) $request->query('appointment_id'));
+            $appointment = Appointment::find((int) $request->query('appointment_id'));
 
-            abort_unless($appointment->patient_id === $request->user()->patient?->id, 403);
+            abort_unless(
+                $appointment !== null && $appointment->patient_id === $request->user()->patient?->id,
+                403,
+            );
 
             $exceptAppointmentId = $appointment->id;
         }

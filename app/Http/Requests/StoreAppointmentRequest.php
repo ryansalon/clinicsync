@@ -6,6 +6,7 @@ use App\Models\Physician;
 use App\Services\PhysicianAvailability;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Carbon;
 
 class StoreAppointmentRequest extends FormRequest
 {
@@ -69,6 +70,20 @@ class StoreAppointmentRequest extends FormRequest
                 (string) $this->input('appointment_date'),
                 (string) $this->input('start_time'),
             );
+
+            if ($validator->errors()->isNotEmpty()) {
+                return;
+            }
+
+            $date = (string) $this->input('appointment_date');
+            $startTime = (string) $this->input('start_time');
+
+            if (Carbon::parse($date)->setTimeFromTimeString($startTime)->isPast()) {
+                $validator->errors()->add(
+                    'start_time',
+                    'Please choose a time later than now, or pick another date.',
+                );
+            }
         });
     }
 }

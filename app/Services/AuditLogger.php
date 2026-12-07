@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Request;
 
 class AuditLogger
 {
-    /** Clinical narrative and secret fields masked so audit logs record what changed without duplicating PHI. */
+    /** Clinical narrative, PHI, and secret fields masked so audit logs record what changed without duplicating sensitive data. */
     private const REDACTED_FIELDS = [
         'chief_complaint',
         'reason',
@@ -19,16 +19,29 @@ class AuditLogger
         'treatment_plan',
         'clinical_notes',
         'instructions',
+        'allergen',
         'reaction',
+        'condition_name',
+        'medication_name',
+        'strength',
+        'dosage',
+        'frequency',
+        'duration',
         'notes',
+        'blood_type',
+        'address',
+        'phone',
+        'emergency_contact_name',
+        'emergency_contact_phone',
+        'emergency_contact_relationship',
         'password',
         'remember_token',
     ];
 
-    public static function log(User $user, string $action, ?Model $model = null, ?array $old = null, ?array $new = null): AuditLog
+    public static function log(?User $user, string $action, ?Model $model = null, ?array $old = null, ?array $new = null): AuditLog
     {
         return AuditLog::create([
-            'user_id' => $user->id,
+            'user_id' => $user?->id,
             'action' => $action,
             'auditable_type' => $model?->getMorphClass(),
             'auditable_id' => $model?->getKey(),
@@ -40,6 +53,8 @@ class AuditLogger
     }
 
     /**
+     * Recursively redact sensitive clinical, PII, and secret keys from audit payloads.
+     *
      * @param  array<string, mixed>|null  $values
      * @return array<string, mixed>|null
      */
@@ -49,9 +64,15 @@ class AuditLogger
             return null;
         }
 
-        foreach (self::REDACTED_FIELDS as $field) {
-            if (array_key_exists($field, $values) && $values[$field] !== null && $values[$field] !== '') {
-                $values[$field] = '[redacted]';
+        foreach ($values as $key => $value) {
+            if (is_array($value)) {
+                $values[$key] = self::redact($value);
+
+                continue;
+            }
+
+            if (is_string($key) && in_array($key, self::REDACTED_FIELDS, true) && $value !== null && $value !== '') {
+                $values[$key] = '[redacted]';
             }
         }
 

@@ -42,7 +42,7 @@ class UpdateAppointmentRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
-            if ($this->input('start_time') === null) {
+            if (! $this->anyFilled(['appointment_date', 'start_time', 'physician_id'])) {
                 return;
             }
 
@@ -51,6 +51,7 @@ class UpdateAppointmentRequest extends FormRequest
 
             $physicianId = (int) ($this->input('physician_id') ?? $appointment->physician_id);
             $date = (string) ($this->input('appointment_date') ?? $appointment->appointment_date->toDateString());
+            $startTime = (string) ($this->input('start_time') ?? substr($appointment->start_time, 0, 5));
 
             $physician = Physician::find($physicianId);
 
@@ -62,7 +63,7 @@ class UpdateAppointmentRequest extends FormRequest
                 $validator,
                 $physician,
                 $date,
-                (string) $this->input('start_time'),
+                $startTime,
                 $appointment->id,
             );
         });

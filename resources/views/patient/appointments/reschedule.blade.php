@@ -87,7 +87,7 @@
 @endsection
 
 @push('scripts')
-    <script>
+    <script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         (function () {
             'use strict';
 

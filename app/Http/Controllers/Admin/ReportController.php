@@ -8,6 +8,7 @@ use App\Models\Encounter;
 use App\Models\Patient;
 use App\Models\Physician;
 use App\Models\User;
+use App\Services\AuditLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -23,16 +24,21 @@ class ReportController extends Controller
     public function index(Request $request): View
     {
         $date = $this->resolveDate($request->query('date'));
+        $canViewClinicalEncounters = $request->user()->hasRole('administrator');
+        $scope = $canViewClinicalEncounters ? 'admin' : 'frontdesk';
 
         /** The census only changes when appointments or encounters are written, so a
             short-lived cache absorbs repeat loads and date flipping. */
         $stats = Cache::remember(
-            "reports:daily:{$date}",
+            "reports:daily:{$scope}:{$date}",
             now()->addMinute(),
-            fn () => $this->dailyCensus($date),
+            fn () => $this->dailyCensus($date, includeEncounterDetails: $canViewClinicalEncounters),
         );
 
-        return view('admin.reports.index', $stats + ['date' => $date]);
+        return view('admin.reports.index', $stats + [
+            'date' => $date,
+            'canViewClinicalEncounters' => $canViewClinicalEncounters,
+        ]);
     }
 
     /**
@@ -41,7 +47,12 @@ class ReportController extends Controller
     public function export(Request $request): StreamedResponse
     {
         $date = $this->resolveDate($request->query('date'));
-        $stats = $this->dailyCensus($date);
+        $stats = $this->dailyCensus($date, includeEncounterDetails: false);
+
+        AuditLogger::log($request->user(), 'report.census_exported', null, null, [
+            'date' => $date,
+            'row_count' => $stats['appointments']->count(),
+        ]);
 
         return response()->streamDownload(function () use ($stats): void {
             $handle = fopen('php://output', 'w');
@@ -87,9 +98,9 @@ class ReportController extends Controller
     /**
      * Aggregate one day of appointments and encounters into report rows.
      *
-     * @return array{appointments: Collection<int, Appointment>, encounters: Collection<int, Encounter>, byPhysician: Collection, byStatus: Collection, online: int, walkIns: int, registeredPatients: int, activeAccounts: int, physicianCount: int}
+     * @return array{appointments: Collection<int, Appointment>, encounters: Collection<int, Encounter>, encounterCount: int, byPhysician: Collection, byStatus: Collection, online: int, walkIns: int, registeredPatients: int, activeAccounts: int, physicianCount: int}
      */
-    private function dailyCensus(string $date): array
+    private function dailyCensus(string $date, bool $includeEncounterDetails = false): array
     {
         $dayStart = Carbon::parse($date)->startOfDay();
         $dayEnd = Carbon::parse($date)->endOfDay();
@@ -100,10 +111,13 @@ class ReportController extends Controller
             ->with(['patient.user', 'physician.user'])
             ->get();
 
-        $encounters = Encounter::query()
-            ->whereBetween('encountered_at', [$dayStart, $dayEnd])
-            ->with(['patient.user', 'physician.user'])
-            ->get();
+        $encountersQuery = Encounter::query()
+            ->whereBetween('encountered_at', [$dayStart, $dayEnd]);
+
+        $encounterCount = (clone $encountersQuery)->count();
+        $encounters = $includeEncounterDetails
+            ? $encountersQuery->with(['patient.user', 'physician.user'])->get()
+            : collect();
 
         $byPhysician = $appointments
             ->groupBy(fn (Appointment $appointment) => $appointment->physician_id)
@@ -123,6 +137,7 @@ class ReportController extends Controller
         return [
             'appointments' => $appointments,
             'encounters' => $encounters,
+            'encounterCount' => $encounterCount,
             'byPhysician' => $byPhysician,
             'byStatus' => collect(Appointment::STATUSES)
                 ->mapWithKeys(fn (string $status) => [$status => $appointments->where('status', $status)->count()]),

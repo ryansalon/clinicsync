@@ -21,7 +21,7 @@
     <x-page-header title="Encounter details"
                    description="{{ $encounter->encounter_number }} · {{ $encounter->encountered_at->isoFormat('dddd, MMM D, YYYY') }} · {{ $encounter->encountered_at->format('g:i A') }}">
         <x-slot:actions>
-            <button type="button" class="btn btn-secondary no-print" onclick="window.print()">
+            <button type="button" class="btn btn-secondary no-print" data-print>
                 <x-icon name="document" class="h-4 w-4" />
                 Print
             </button>

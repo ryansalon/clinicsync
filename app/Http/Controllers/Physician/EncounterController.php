@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class EncounterController extends Controller
@@ -61,6 +62,12 @@ class EncounterController extends Controller
                 ->with('status', 'An encounter already exists for this appointment.');
         }
 
+        if (in_array($appointment->status, [Appointment::STATUS_CANCELLED, Appointment::STATUS_NO_SHOW], true)) {
+            return redirect()
+                ->route('physician.dashboard')
+                ->withErrors(['appointment' => 'Cannot open a consultation for a cancelled or no-show appointment.']);
+        }
+
         $appointment->load(['patient.user', 'physician.user']);
 
         return view('physician.encounters.create', [
@@ -85,14 +92,20 @@ class EncounterController extends Controller
 
         $user = $request->user();
 
-        $encounter = SequenceGenerator::retryTransaction(function () use ($request, $appointment, $user) {
+        [$encounter, $created] = SequenceGenerator::retryTransaction(function () use ($request, $appointment, $user): array {
             $lockedAppointment = Appointment::query()
                 ->whereKey($appointment->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
             if ($existing = $lockedAppointment->encounter()->first()) {
-                return $existing;
+                return [$existing, false];
+            }
+
+            if (in_array($lockedAppointment->status, [Appointment::STATUS_CANCELLED, Appointment::STATUS_NO_SHOW], true)) {
+                throw ValidationException::withMessages([
+                    'appointment' => 'Cannot record an encounter for a cancelled or no-show appointment.',
+                ]);
             }
 
             $completed = $request->boolean('mark_completed');
@@ -128,10 +141,12 @@ class EncounterController extends Controller
                 ]);
             }
 
-            return $encounter;
+            return [$encounter, true];
         });
 
-        AuditLogger::log($user, 'encounter.created', $encounter, null, $encounter->toArray());
+        if ($created) {
+            AuditLogger::log($user, 'encounter.created', $encounter, null, $encounter->toArray());
+        }
 
         return redirect()
             ->route('physician.encounters.show', $encounter)

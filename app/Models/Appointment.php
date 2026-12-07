@@ -146,7 +146,14 @@ class Appointment extends Model
 
     public function isCancellable(): bool
     {
-        return in_array($this->status, [self::STATUS_PENDING, self::STATUS_CONFIRMED], true)
-            && $this->appointment_date->isFuture();
+        if (! in_array($this->status, [self::STATUS_PENDING, self::STATUS_CONFIRMED], true)) {
+            return false;
+        }
+
+        if ($this->start_time !== null && $this->start_time !== '') {
+            return $this->appointment_date->copy()->setTimeFromTimeString($this->start_time)->isFuture();
+        }
+
+        return $this->appointment_date->isFuture();
     }
 }
