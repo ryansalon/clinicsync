@@ -232,4 +232,16 @@
             </div>
         </form>
     </div>
+
+    @if ($user->patient)
+        <div class="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface px-5 py-4">
+            <div class="min-w-0">
+                <p class="text-sm font-semibold text-bright">Medical, family, personal history &amp; reference files</p>
+                <p class="mt-0.5 text-xs text-meta">Complete your health intake checklists and upload lab results or photos on your dedicated Profile information page.</p>
+            </div>
+            <a href="{{ route('patient.profile') }}" class="btn btn-secondary btn-sm shrink-0">
+                Open Profile information &rarr;
+            </a>
+        </div>
+    @endif
 @endsection

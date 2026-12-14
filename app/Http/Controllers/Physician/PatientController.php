@@ -3,15 +3,18 @@
 namespace App\Http\Controllers\Physician;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Settings\ProfileController;
 use App\Models\Allergy;
 use App\Models\MedicalHistory;
 use App\Models\Patient;
+use App\Models\PatientAttachment;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PatientController extends Controller
 {
@@ -26,6 +29,7 @@ class PatientController extends Controller
             'patient' => $patient->loadMissing('user'),
             'histories' => $patient->medicalHistories()->get(),
             'allergies' => $patient->allergies()->get(),
+            'attachments' => $patient->attachments()->get(),
             'encounters' => $patient->encounters()
                 ->with(['physician.user', 'vitals', 'prescriptions'])
                 ->latest('encountered_at')
@@ -113,5 +117,17 @@ class PatientController extends Controller
         return redirect()
             ->route('physician.patients.show', $patient)
             ->with('status', 'Medical history condition added to patient chart.');
+    }
+
+    /**
+     * Stream a patient's reference attachment for an authorized attending physician.
+     */
+    public function showAttachment(Request $request, Patient $patient, PatientAttachment $attachment): StreamedResponse
+    {
+        Gate::authorize('view', $patient);
+
+        abort_unless($attachment->patient_id === $patient->id, 404);
+
+        return ProfileController::streamAttachment($attachment, $request->boolean('download'));
     }
 }

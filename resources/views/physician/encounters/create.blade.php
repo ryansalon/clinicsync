@@ -280,6 +280,13 @@
                     </a>
                 </div>
 
+                @php
+                    $intakeMedical = \App\Support\PatientIntake::selectedLabels($patient->medical_history_intake, \App\Support\PatientIntake::MEDICAL_CONDITIONS);
+                    $intakeFamily = \App\Support\PatientIntake::selectedLabels($patient->family_history_intake, \App\Support\PatientIntake::FAMILY_CONDITIONS);
+                    $intakePersonalSocial = \App\Support\PatientIntake::activePersonalSocial($patient->personal_social_history);
+                    $intakeCount = count($intakeMedical) + count($intakeFamily) + count($intakePersonalSocial);
+                @endphp
+
                 {{-- Tab navigation --}}
                 <div class="border-b border-hairline bg-canvas px-4 py-2.5">
                     <div class="tab-strip w-full" role="tablist" aria-label="Patient reference chart sections">
@@ -289,7 +296,11 @@
                         </button>
                         <button type="button" role="tab" id="emr-tab-history" aria-controls="emr-panel-history" aria-selected="false" tabindex="-1"
                                 data-tab-trigger="history" class="tab-btn flex-1">
-                            History ({{ $histories->count() }})
+                            History ({{ $histories->count() + $intakeCount }})
+                        </button>
+                        <button type="button" role="tab" id="emr-tab-files" aria-controls="emr-panel-files" aria-selected="false" tabindex="-1"
+                                data-tab-trigger="files" class="tab-btn flex-1">
+                            Files ({{ $attachments->count() }})
                         </button>
                         <button type="button" role="tab" id="emr-tab-visits" aria-controls="emr-panel-visits" aria-selected="false" tabindex="-1"
                                 data-tab-trigger="visits" class="tab-btn flex-1">
@@ -331,8 +342,50 @@
                     </dl>
                 </div>
 
-                {{-- Tab 2: Medical History --}}
+                {{-- Tab 2: Medical History & Patient Intake --}}
                 <div id="emr-panel-history" role="tabpanel" aria-labelledby="emr-tab-history" data-tab-panel="history" hidden>
+                    @if ($intakeCount > 0)
+                        <div class="space-y-3 border-b border-hairline bg-canvas/55 px-5 py-4">
+                            <p class="section-title">Patient-reported intake</p>
+
+                            @if ($intakeMedical !== [])
+                                <div>
+                                    <p class="text-[11px] font-semibold text-meta">Medical history</p>
+                                    <div class="mt-1 flex flex-wrap gap-1">
+                                        @foreach ($intakeMedical as $item)
+                                            <span class="chip bg-surface text-[11px] text-bright">{{ $item }}</span>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if ($intakeFamily !== [])
+                                <div>
+                                    <p class="text-[11px] font-semibold text-meta">Family history</p>
+                                    <div class="mt-1 flex flex-wrap gap-1">
+                                        @foreach ($intakeFamily as $item)
+                                            <span class="chip bg-surface text-[11px] text-bright">{{ $item }}</span>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if ($intakePersonalSocial !== [])
+                                <div>
+                                    <p class="text-[11px] font-semibold text-meta">Personal &amp; social</p>
+                                    <ul class="mt-1 space-y-1 text-xs text-read">
+                                        @foreach ($intakePersonalSocial as $entry)
+                                            <li>
+                                                <strong class="font-semibold text-bright">{{ $entry['short'] }}:</strong>
+                                                {{ $entry['details'] ?: 'Yes' }}
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+
                     @if ($histories->isNotEmpty())
                         <div class="overflow-x-auto">
                             <table class="w-full text-left">
@@ -358,8 +411,45 @@
                                 </tbody>
                             </table>
                         </div>
-                    @else
+                    @elseif ($intakeCount === 0)
                         <p class="px-5 py-10 text-center text-xs text-meta">No medical history recorded.</p>
+                    @endif
+                </div>
+
+                {{-- Tab 3: Patient Reference Attachments --}}
+                <div id="emr-panel-files" role="tabpanel" aria-labelledby="emr-tab-files" data-tab-panel="files" hidden>
+                    @if ($attachments->isNotEmpty())
+                        <ul class="divide-y divide-hairline">
+                            @foreach ($attachments as $attachment)
+                                <li class="flex items-center justify-between gap-3 px-5 py-3">
+                                    <div class="flex min-w-0 items-center gap-2.5">
+                                        @if ($attachment->isImage())
+                                            <a href="{{ route('physician.patients.attachments.show', [$patient, $attachment]) }}" target="_blank" rel="noopener"
+                                               class="block h-9 w-9 shrink-0 overflow-hidden rounded border border-hairline bg-canvas">
+                                                <img src="{{ route('physician.patients.attachments.show', [$patient, $attachment]) }}"
+                                                     alt="{{ $attachment->displayLabel() }}"
+                                                     loading="lazy"
+                                                     class="h-full w-full object-cover">
+                                            </a>
+                                        @else
+                                            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-hairline bg-surface-subtle text-brand">
+                                                <x-icon name="document" class="h-4 w-4" />
+                                            </span>
+                                        @endif
+                                        <div class="min-w-0">
+                                            <p class="truncate text-xs font-semibold text-bright">{{ $attachment->displayLabel() }}</p>
+                                            <p class="cs-num font-mono text-[11px] text-meta">{{ $attachment->formattedSize() }}</p>
+                                        </div>
+                                    </div>
+                                    <a href="{{ route('physician.patients.attachments.show', [$patient, $attachment]) }}" target="_blank" rel="noopener"
+                                       class="btn btn-secondary btn-sm shrink-0">
+                                        View
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @else
+                        <p class="px-5 py-10 text-center text-xs text-meta">No reference files uploaded by this patient.</p>
                     @endif
                 </div>
 

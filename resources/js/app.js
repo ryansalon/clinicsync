@@ -845,4 +845,76 @@ document.addEventListener('DOMContentLoaded', () => {
             searchInput.select();
         }
     });
+
+    /* ------------------------------------------------------------------ */
+    /* Conditional reveal inputs for intake switches and "Others" checks   */
+    /* ------------------------------------------------------------------ */
+    document.querySelectorAll('[data-toggle-reveal]').forEach((control) => {
+        if (!(control instanceof HTMLInputElement)) {
+            return;
+        }
+
+        const targetSelector = control.dataset.toggleReveal;
+        const target = targetSelector ? document.querySelector(targetSelector) : null;
+        if (!target) {
+            return;
+        }
+
+        const sync = (focusInput = false) => {
+            const visible = control.checked;
+            target.classList.toggle('hidden', !visible);
+            control.setAttribute('aria-expanded', String(visible));
+
+            if (focusInput && visible) {
+                target.querySelector('input, textarea')?.focus();
+            }
+        };
+
+        control.addEventListener('change', () => sync(true));
+        sync(false);
+    });
+
+    /* ------------------------------------------------------------------ */
+    /* View-first form sections unlocked by an "Edit" button              */
+    /* ------------------------------------------------------------------ */
+    document.querySelectorAll('[data-edit-section]').forEach((form) => {
+        if (!(form instanceof HTMLFormElement)) {
+            return;
+        }
+
+        const startBtn = form.querySelector('[data-edit-start]');
+        const cancelBtns = form.querySelectorAll('[data-edit-cancel]');
+        const editOnlyEls = form.querySelectorAll('[data-edit-only]');
+        const fields = form.querySelectorAll('[data-editable-field]');
+
+        const setEditing = (editing, focusFirst = false) => {
+            form.dataset.editing = editing ? 'true' : 'false';
+
+            fields.forEach((field) => {
+                if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) {
+                    field.disabled = !editing;
+                }
+            });
+
+            startBtn?.classList.toggle('hidden', editing);
+            editOnlyEls.forEach((el) => el.classList.toggle('hidden', !editing));
+
+            if (focusFirst && editing) {
+                const first = form.querySelector('[data-editable-field]:not([type="hidden"])');
+                if (first instanceof HTMLElement) {
+                    first.focus();
+                }
+            }
+        };
+
+        startBtn?.addEventListener('click', () => setEditing(true, true));
+        cancelBtns.forEach((btn) => {
+            btn.addEventListener('click', () => {
+                form.reset();
+                setEditing(false, false);
+            });
+        });
+
+        setEditing(form.dataset.editInitial === 'true', false);
+    });
 });

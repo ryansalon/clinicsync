@@ -74,6 +74,10 @@ Route::middleware('auth')->group(function () {
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::get('settings/profile/photo', [ProfileController::class, 'photo'])->name('profile.photo');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('settings/profile/health-history', [ProfileController::class, 'updateHealthHistory'])->name('profile.health-history.update');
+    Route::post('settings/profile/attachments', [ProfileController::class, 'storeAttachment'])->name('profile.attachments.store');
+    Route::get('settings/profile/attachments/{attachment}', [ProfileController::class, 'showAttachment'])->name('profile.attachments.show');
+    Route::delete('settings/profile/attachments/{attachment}', [ProfileController::class, 'destroyAttachment'])->name('profile.attachments.destroy');
     Route::patch('settings/password', [ProfileController::class, 'updatePassword'])
         ->middleware('throttle:5,1')
         ->name('password.change');
@@ -90,6 +94,7 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:patient')->prefix('patient')->name('patient.')->group(function () {
         Route::get('dashboard', [PatientDashboardController::class, 'index'])->name('dashboard');
         Route::get('records', [PatientDashboardController::class, 'records'])->name('records');
+        Route::get('profile', [ProfileController::class, 'patientProfile'])->name('profile');
 
         Route::get('appointments', [PatientAppointmentController::class, 'index'])->name('appointments.index');
         Route::get('appointments/create', [PatientAppointmentController::class, 'create'])->name('appointments.create');
@@ -127,6 +132,7 @@ Route::middleware('auth')->group(function () {
         Route::post('appointments/{appointment}/encounters', [EncounterController::class, 'store'])->name('encounters.store');
 
         Route::get('patients/{patient}', [PhysicianPatientController::class, 'show'])->name('patients.show');
+        Route::get('patients/{patient}/attachments/{attachment}', [PhysicianPatientController::class, 'showAttachment'])->name('patients.attachments.show');
         Route::post('patients/{patient}/allergies', [PhysicianPatientController::class, 'storeAllergy'])->name('patients.allergies.store');
         Route::patch('patients/{patient}/allergies/{allergy}/toggle', [PhysicianPatientController::class, 'toggleAllergy'])->name('patients.allergies.toggle');
         Route::post('patients/{patient}/histories', [PhysicianPatientController::class, 'storeHistory'])->name('patients.histories.store');

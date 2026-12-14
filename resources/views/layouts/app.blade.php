@@ -77,6 +77,10 @@
                        class="nav-link {{ $navActive('patient.records') }}">
                         <x-icon name="document" /> <span>My medical records</span>
                     </a>
+                    <a href="{{ route('patient.profile') }}"
+                       class="nav-link {{ $navActive('patient.profile') }}">
+                        <x-icon name="user" /> <span>Profile information</span>
+                    </a>
                 @endrole
 
                 @role('physician')
@@ -213,12 +217,13 @@
                                     $isUnread = $notification->read_at === null;
                                     $notificationType = $notification->data['type'] ?? '';
                                     $notificationIcon = match ($notificationType) {
-                                        'appointment_status' => 'calendar',
+                                        'appointment_status', 'appointment_rescheduled' => 'calendar',
                                         'appointment_reminder' => 'clock',
                                         default => 'bell',
                                     };
                                     $notificationTitle = match ($notificationType) {
                                         'appointment_status' => 'Appointment update',
+                                        'appointment_rescheduled' => 'Appointment rescheduled',
                                         'appointment_reminder' => 'Appointment reminder',
                                         default => 'Notification',
                                     };

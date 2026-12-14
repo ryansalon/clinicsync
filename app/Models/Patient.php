@@ -16,9 +16,22 @@ class Patient extends Model
     protected $fillable = [
         'user_id',
         'patient_number',
+        'first_name',
+        'middle_name',
+        'last_name',
         'date_of_birth',
         'sex',
         'civil_status',
+        'nationality',
+        'religion',
+        'person_type',
+        'designation_year_level',
+        'campus',
+        'department',
+        'brothers_count',
+        'sisters_count',
+        'last_school_attended',
+        'last_school_address',
         'address',
         'blood_type',
         'emergency_contact_name',
@@ -27,12 +40,20 @@ class Patient extends Model
         'guardian_name',
         'guardian_phone',
         'photo_path',
+        'medical_history_intake',
+        'family_history_intake',
+        'personal_social_history',
     ];
 
     protected function casts(): array
     {
         return [
             'date_of_birth' => 'date',
+            'brothers_count' => 'integer',
+            'sisters_count' => 'integer',
+            'medical_history_intake' => 'array',
+            'family_history_intake' => 'array',
+            'personal_social_history' => 'array',
         ];
     }
 
@@ -69,6 +90,11 @@ class Patient extends Model
     public function activeAllergies(): HasMany
     {
         return $this->allergies()->where('is_active', true);
+    }
+
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(PatientAttachment::class)->latest();
     }
 
     public function getAgeAttribute(): ?int

@@ -49,7 +49,7 @@
             <x-alert type="warning" class="mb-5" title="Profile details incomplete">
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <span>Add your blood type and emergency contact details for safer outpatient triage.</span>
-                    <a href="{{ route('profile.edit') }}" class="btn btn-secondary btn-sm">Update profile</a>
+                    <a href="{{ route('patient.profile') }}" class="btn btn-secondary btn-sm">Update profile</a>
                 </div>
             </x-alert>
         @endif

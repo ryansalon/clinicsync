@@ -197,13 +197,7 @@ class QueueController extends Controller
             }
 
             if (isset($data['status'])) {
-                $completed = $data['status'] === Appointment::STATUS_COMPLETED;
-
-                $appointment->update([
-                    'status' => $data['status'],
-                    'handled_by' => $user->id,
-                    'finished_at' => $completed ? ($appointment->finished_at ?? now()) : null,
-                ]);
+                $appointment = $this->appointments->updateStatus($appointment, (string) $data['status'], $user->id);
             }
 
             return $appointment;
@@ -231,13 +225,7 @@ class QueueController extends Controller
                 ->withErrors(['appointment' => 'Only pending or confirmed appointments can be called forward.']);
         }
 
-        $appointment->update([
-            'called_at' => now(),
-            'handled_by' => $request->user()->id,
-            'status' => $appointment->status === Appointment::STATUS_PENDING
-                ? Appointment::STATUS_CONFIRMED
-                : $appointment->status,
-        ]);
+        $appointment = $this->appointments->call($appointment, $request->user()->id);
 
         AuditLogger::log($request->user(), 'appointment.called', $appointment);
 

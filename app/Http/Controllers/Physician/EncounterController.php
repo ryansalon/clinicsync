@@ -75,6 +75,7 @@ class EncounterController extends Controller
             'patient' => $appointment->patient,
             'histories' => $appointment->patient->medicalHistories()->get(),
             'allergies' => $appointment->patient->activeAllergies()->get(),
+            'attachments' => $appointment->patient->attachments()->get(),
             'previousEncounters' => $appointment->patient->encounters()
                 ->with('physician.user')
                 ->latest('encountered_at')

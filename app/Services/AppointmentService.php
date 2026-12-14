@@ -7,6 +7,7 @@ use App\Models\Patient;
 use App\Models\Physician;
 use App\Notifications\AppointmentCancelledNotification;
 use App\Notifications\AppointmentConfirmedNotification;
+use App\Notifications\AppointmentNotification;
 use App\Notifications\AppointmentRescheduledNotification;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -55,13 +56,9 @@ class AppointmentService
                 'booked_by' => $data['booked_by'] ?? null,
             ]);
 
-            $appointment->load(['patient.user', 'physician.user']);
-
-            $patientUser = $appointment->patient->user;
-
             // Queue the confirmation only after the booking actually commits,
             // so a worker can never notify about a rolled-back appointment.
-            DB::afterCommit(fn () => $patientUser->notify(new AppointmentConfirmedNotification($appointment)));
+            $this->notifyPatientAfterCommit($appointment, new AppointmentConfirmedNotification($appointment));
 
             return $appointment;
         });
@@ -77,15 +74,73 @@ class AppointmentService
             $appointment->update([
                 'status' => Appointment::STATUS_CANCELLED,
                 'handled_by' => $cancelledBy,
+                'finished_at' => null,
             ]);
 
-            DB::afterCommit(function () use ($appointment): void {
-                $appointment->load(['patient.user', 'physician.user']);
-                $appointment->patient?->user?->notify(new AppointmentCancelledNotification($appointment));
-            });
+            $this->notifyPatientAfterCommit($appointment, new AppointmentCancelledNotification($appointment));
         });
 
         PhysicianAvailability::flushCalendarCache();
+    }
+
+    /**
+     * Transition a queued appointment's status and notify the patient on actionable changes.
+     */
+    public function updateStatus(Appointment $appointment, string $status, int $handledBy): Appointment
+    {
+        $previousStatus = $appointment->status;
+
+        if ($status === Appointment::STATUS_CANCELLED) {
+            if ($previousStatus !== Appointment::STATUS_CANCELLED) {
+                $this->cancel($appointment, $handledBy);
+            }
+
+            return $appointment->refresh();
+        }
+
+        $refreshed = DB::transaction(function () use ($appointment, $status, $handledBy, $previousStatus): Appointment {
+            $completed = $status === Appointment::STATUS_COMPLETED;
+
+            $appointment->update([
+                'status' => $status,
+                'handled_by' => $handledBy,
+                'finished_at' => $completed ? ($appointment->finished_at ?? now()) : null,
+            ]);
+
+            $refreshed = $appointment->refresh();
+
+            if ($status === Appointment::STATUS_CONFIRMED && $previousStatus !== Appointment::STATUS_CONFIRMED) {
+                $this->notifyPatientAfterCommit($refreshed, new AppointmentConfirmedNotification($refreshed));
+            }
+
+            return $refreshed;
+        });
+
+        PhysicianAvailability::flushCalendarCache();
+
+        return $refreshed;
+    }
+
+    /**
+     * Stamp when a patient is called forward and notify them to proceed.
+     */
+    public function call(Appointment $appointment, int $handledBy): Appointment
+    {
+        return DB::transaction(function () use ($appointment, $handledBy): Appointment {
+            $appointment->update([
+                'called_at' => now(),
+                'handled_by' => $handledBy,
+                'status' => $appointment->status === Appointment::STATUS_PENDING
+                    ? Appointment::STATUS_CONFIRMED
+                    : $appointment->status,
+            ]);
+
+            $refreshed = $appointment->refresh();
+
+            $this->notifyPatientAfterCommit($refreshed, new AppointmentConfirmedNotification($refreshed));
+
+            return $refreshed;
+        });
     }
 
     /**
@@ -127,11 +182,7 @@ class AppointmentService
 
             $refreshed = $appointment->refresh();
 
-            DB::afterCommit(function () use ($refreshed) {
-                $refreshed->load(['patient.user', 'physician.user']);
-
-                $refreshed->patient->user->notify(new AppointmentRescheduledNotification($refreshed));
-            });
+            $this->notifyPatientAfterCommit($refreshed, new AppointmentRescheduledNotification($refreshed));
 
             return $refreshed;
         });
@@ -164,5 +215,13 @@ class AppointmentService
         $slotMinutes = max((int) $physician->appointment_slot_minutes, 1);
 
         return date('H:i:s', strtotime($startTime) + $slotMinutes * 60);
+    }
+
+    private function notifyPatientAfterCommit(Appointment $appointment, AppointmentNotification $notification): void
+    {
+        DB::afterCommit(function () use ($appointment, $notification): void {
+            $appointment->load(['patient.user', 'physician.user']);
+            $appointment->patient?->user?->notify($notification);
+        });
     }
 }

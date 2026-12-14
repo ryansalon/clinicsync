@@ -2,80 +2,75 @@
 
 namespace App\Notifications;
 
-use App\Models\Appointment;
-use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
-class AppointmentConfirmedNotification extends Notification implements ShouldQueue
+class AppointmentConfirmedNotification extends AppointmentNotification
 {
-    use Queueable;
-
-    /**
-     * Create a new notification instance.
-     */
-    public function __construct(public readonly Appointment $appointment) {}
-
-    /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
-    {
-        return ['mail', 'database', 'sms'];
-    }
-
-    /**
-     * Get the mail representation of the notification.
-     */
     public function toMail(object $notifiable): MailMessage
     {
-        $appointment = $this->appointment;
+        if ($this->isCalled()) {
+            return (new MailMessage)
+                ->subject('ClinicSync — You Have Been Called (Queue #'.$this->appointment->queue_number.')')
+                ->greeting('Hello '.$notifiable->name.'!')
+                ->line('Queue #'.$this->appointment->queue_number.' has been called.')
+                ->line('Please proceed to Dr. '.$this->physicianName().' now.')
+                ->action('View my appointments', route('patient.appointments.index'));
+        }
 
         return (new MailMessage)
-            ->subject('ClinicSync Appointment '.ucfirst($appointment->status))
+            ->subject('ClinicSync Appointment '.ucfirst($this->appointment->status))
             ->greeting('Hello '.$notifiable->name.'!')
-            ->line('Your appointment has been '.$appointment->status.'.')
-            ->line('Date: '.$appointment->appointment_date->isoFormat('dddd, MMM D, YYYY'))
-            ->line('Time: '.date('g:i A', strtotime($appointment->start_time)))
-            ->line('Physician: Dr. '.$appointment->physician->user->name)
-            ->line('Queue number: #'.$appointment->queue_number)
+            ->line('Your appointment has been '.$this->appointment->status.'.')
+            ->line('Date: '.$this->fullDate())
+            ->line('Time: '.$this->formattedTime())
+            ->line('Physician: Dr. '.$this->physicianName())
+            ->line('Queue number: #'.$this->appointment->queue_number)
             ->action('View my appointments', route('patient.appointments.index'))
             ->line('Please arrive at least 15 minutes before your scheduled time.');
     }
 
-    /**
-     * Get the SMS representation of the notification.
-     */
     public function toSms(object $notifiable): string
     {
-        $appointment = $this->appointment;
+        if ($this->isCalled()) {
+            return sprintf(
+                '[ClinicSync] Hi %s, Queue #%d has been called. Please proceed to Dr. %s now.',
+                $notifiable->name,
+                $this->appointment->queue_number,
+                $this->physicianName(),
+            );
+        }
 
         return sprintf(
             '[ClinicSync] Hi %s, your appointment on %s at %s with Dr. %s is %s. Queue #%d.',
             $notifiable->name,
-            $appointment->appointment_date->isoFormat('MMM D'),
-            date('g:i A', strtotime($appointment->start_time)),
-            $appointment->physician->user->name,
-            $appointment->status,
-            $appointment->queue_number,
+            $this->shortDate(),
+            $this->formattedTime(),
+            $this->physicianName(),
+            $this->appointment->status,
+            $this->appointment->queue_number,
         );
     }
 
     /**
-     * Get the array representation of the notification.
-     *
      * @return array<string, mixed>
      */
     public function toArray(object $notifiable): array
     {
+        $message = $this->isCalled()
+            ? 'Queue #'.$this->appointment->queue_number.' has been called. Please proceed to Dr. '.$this->physicianName().'.'
+            : 'Your appointment on '.$this->shortDate().' at '.$this->formattedTime()
+                .' is '.$this->appointment->status.' (Queue #'.$this->appointment->queue_number.').';
+
         return [
             'type' => 'appointment_status',
             'appointment_id' => $this->appointment->id,
             'status' => $this->appointment->status,
-            'message' => 'Your appointment is '.$this->appointment->status.'.',
+            'message' => $message,
         ];
+    }
+
+    private function isCalled(): bool
+    {
+        return $this->appointment->called_at !== null;
     }
 }

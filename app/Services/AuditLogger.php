@@ -34,6 +34,12 @@ class AuditLogger
         'emergency_contact_name',
         'emergency_contact_phone',
         'emergency_contact_relationship',
+        'last_school_address',
+        'medical_history_intake',
+        'family_history_intake',
+        'personal_social_history',
+        'details',
+        'others',
         'password',
         'remember_token',
     ];

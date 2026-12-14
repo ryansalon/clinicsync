@@ -21,6 +21,10 @@
 
     @php
         $activeAllergies = $allergies->where('is_active', true);
+        $intakeMedical = \App\Support\PatientIntake::selectedLabels($patient->medical_history_intake, \App\Support\PatientIntake::MEDICAL_CONDITIONS);
+        $intakeFamily = \App\Support\PatientIntake::selectedLabels($patient->family_history_intake, \App\Support\PatientIntake::FAMILY_CONDITIONS);
+        $intakePersonalSocial = \App\Support\PatientIntake::activePersonalSocial($patient->personal_social_history);
+        $hasIntake = $intakeMedical !== [] || $intakeFamily !== [] || $intakePersonalSocial !== [];
     @endphp
 
     @if ($activeAllergies->isNotEmpty())
@@ -90,9 +94,184 @@
                         @endif
                     </dd>
                 </div>
+                @if ($patient->nationality || $patient->religion || $patient->person_type || $patient->campus || $patient->department || $patient->brothers_count !== null || $patient->sisters_count !== null || $patient->last_school_attended)
+                    <div class="px-5 py-3.5">
+                        <dt class="section-title">Nationality / Religion</dt>
+                        <dd class="mt-1 text-sm text-bright">
+                            {{ $patient->nationality ?: '—' }} · {{ $patient->religion ?: '—' }}
+                        </dd>
+                    </div>
+                    <div class="px-5 py-3.5">
+                        <dt class="section-title">Person type / Level</dt>
+                        <dd class="mt-1 text-sm text-bright">
+                            {{ $patient->person_type ? (\App\Support\PatientIntake::PERSON_TYPES[$patient->person_type] ?? \Illuminate\Support\Str::headline($patient->person_type)) : '—' }}
+                            @if ($patient->designation_year_level)
+                                · {{ $patient->designation_year_level }}
+                            @endif
+                        </dd>
+                    </div>
+                    <div class="px-5 py-3.5">
+                        <dt class="section-title">Campus</dt>
+                        <dd class="mt-1 text-sm text-bright">{{ $patient->campus ?: '—' }}</dd>
+                    </div>
+                    <div class="px-5 py-3.5">
+                        <dt class="section-title">Department</dt>
+                        <dd class="mt-1 text-sm text-bright">{{ $patient->department ?: '—' }}</dd>
+                    </div>
+                    <div class="px-5 py-3.5">
+                        <dt class="section-title">Siblings</dt>
+                        <dd class="cs-num mt-1 text-sm text-bright">
+                            {{ $patient->brothers_count !== null ? $patient->brothers_count.' bro' : '—' }} · {{ $patient->sisters_count !== null ? $patient->sisters_count.' sis' : '—' }}
+                        </dd>
+                    </div>
+                    <div class="col-span-2 px-5 py-3.5 sm:col-span-3">
+                        <dt class="section-title">School last attended</dt>
+                        <dd class="mt-1 text-sm text-bright">
+                            {{ $patient->last_school_attended ?: '—' }}
+                            @if ($patient->last_school_address)
+                                <span class="text-meta">· {{ $patient->last_school_address }}</span>
+                            @endif
+                        </dd>
+                    </div>
+                @endif
             </dl>
         </div>
     </section>
+
+    {{-- Patient-reported health history & reference attachments --}}
+    <div class="mt-6 grid gap-6 lg:grid-cols-12">
+        <section class="card self-start lg:col-span-7">
+            <div class="card-header flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <x-card-title>Patient-reported health history</x-card-title>
+                    <p class="mt-0.5 text-xs text-meta">Self-reported intake from the patient's profile.</p>
+                </div>
+                @if ($hasIntake)
+                    <span class="cs-num font-mono text-xs text-meta">
+                        {{ count($intakeMedical) + count($intakeFamily) + count($intakePersonalSocial) }} reported
+                    </span>
+                @endif
+            </div>
+
+            <div class="card-body">
+                @if ($hasIntake)
+                    <div class="space-y-5">
+                        <div>
+                            <h3 class="section-title">Medical history</h3>
+                            @if ($intakeMedical !== [])
+                                <ul class="mt-2 flex flex-wrap gap-1.5">
+                                    @foreach ($intakeMedical as $item)
+                                        <li class="chip bg-surface text-xs text-bright">{{ $item }}</li>
+                                    @endforeach
+                                </ul>
+                            @else
+                                <p class="mt-1 text-xs text-meta">None ticked by patient.</p>
+                            @endif
+                        </div>
+
+                        <div class="border-t border-hairline pt-4">
+                            <h3 class="section-title">Family history</h3>
+                            @if ($intakeFamily !== [])
+                                <ul class="mt-2 flex flex-wrap gap-1.5">
+                                    @foreach ($intakeFamily as $item)
+                                        <li class="chip bg-surface text-xs text-bright">{{ $item }}</li>
+                                    @endforeach
+                                </ul>
+                            @else
+                                <p class="mt-1 text-xs text-meta">None ticked by patient.</p>
+                            @endif
+                        </div>
+
+                        <div class="border-t border-hairline pt-4">
+                            <h3 class="section-title">Personal &amp; social history</h3>
+                            @if ($intakePersonalSocial !== [])
+                                <dl class="mt-2 divide-y divide-hairline rounded-md border border-hairline bg-canvas/60">
+                                    @foreach ($intakePersonalSocial as $entry)
+                                        <div class="px-3.5 py-2.5 text-sm">
+                                            <dt class="flex items-center gap-2 font-semibold text-bright">
+                                                <span>{{ $entry['short'] }}</span>
+                                                <span class="badge {{ in_array($entry['key'], ['allergies', 'disability', 'regular_medications'], true) ? 'badge-pending' : 'badge-confirmed' }}">Yes</span>
+                                            </dt>
+                                            <dd class="mt-1 text-xs text-read">
+                                                {{ $entry['details'] ?: 'Switched on — no additional details provided.' }}
+                                            </dd>
+                                        </div>
+                                    @endforeach
+                                </dl>
+                            @else
+                                <p class="mt-1 text-xs text-meta">No personal or social history items switched on.</p>
+                            @endif
+                        </div>
+                    </div>
+                @else
+                    <x-empty icon="clipboard" title="No patient-reported intake yet."
+                             description="Medical, family, and personal/social answers submitted in the patient's profile appear here." />
+                @endif
+            </div>
+        </section>
+
+        <section class="card self-start lg:col-span-5">
+            <div class="card-header flex items-center justify-between gap-2">
+                <div>
+                    <x-card-title>Reference attachments</x-card-title>
+                    <p class="mt-0.5 text-xs text-meta">Files and pictures uploaded by the patient.</p>
+                </div>
+                <span class="cs-num font-mono text-xs text-meta">
+                    {{ $attachments->count() }} {{ \Illuminate\Support\Str::plural('file', $attachments->count()) }}
+                </span>
+            </div>
+
+            <div class="card-body p-0">
+                @if ($attachments->isNotEmpty())
+                    <ul class="divide-y divide-hairline">
+                        @foreach ($attachments as $attachment)
+                            <li class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
+                                <div class="flex min-w-0 items-center gap-3">
+                                    @if ($attachment->isImage())
+                                        <a href="{{ route('physician.patients.attachments.show', [$patient, $attachment]) }}" target="_blank" rel="noopener"
+                                           class="block h-11 w-11 shrink-0 overflow-hidden rounded-md border border-hairline bg-canvas">
+                                            <img src="{{ route('physician.patients.attachments.show', [$patient, $attachment]) }}"
+                                                 alt="{{ $attachment->displayLabel() }}"
+                                                 loading="lazy"
+                                                 class="h-full w-full object-cover">
+                                        </a>
+                                    @else
+                                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-hairline bg-surface-subtle text-brand">
+                                            <x-icon name="document" class="h-5 w-5" />
+                                        </span>
+                                    @endif
+
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm font-semibold text-bright">{{ $attachment->displayLabel() }}</p>
+                                        <p class="cs-num mt-0.5 truncate font-mono text-xs text-meta">
+                                            {{ $attachment->formattedSize() }} · {{ $attachment->created_at->isoFormat('MMM D, YYYY') }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="flex shrink-0 items-center gap-1.5">
+                                    <a href="{{ route('physician.patients.attachments.show', [$patient, $attachment]) }}" target="_blank" rel="noopener"
+                                       class="btn btn-secondary btn-sm">
+                                        <x-icon name="eye" class="h-3.5 w-3.5" />
+                                        View
+                                    </a>
+                                    <a href="{{ route('physician.patients.attachments.show', [$patient, $attachment, 'download' => 1]) }}"
+                                       class="btn btn-ghost btn-sm text-xs">
+                                        Download
+                                    </a>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                @else
+                    <div class="p-6">
+                        <x-empty icon="document" title="No reference files uploaded."
+                                 description="Lab results, referrals, or photos attached by the patient will appear here." />
+                    </div>
+                @endif
+            </div>
+        </section>
+    </div>
 
     {{-- Allergies & Medical history --}}
     <div class="mt-6 grid gap-6 lg:grid-cols-2">
