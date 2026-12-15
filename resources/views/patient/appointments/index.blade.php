@@ -3,7 +3,7 @@
 @section('title', 'My appointments')
 
 @section('content')
-    <x-page-header title="My appointments" description="Track clinic visits, queue assignments, and schedule changes · Mon–Sat, 08:00–17:00.">
+    <x-page-header title="My appointments" description="Track clinic visits, queue assignments, and schedule changes · Mon–Sat, 8:00 AM – 5:00 PM.">
         <x-slot:actions>
             <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}">
                 <x-icon name="plus" class="h-4 w-4" />
