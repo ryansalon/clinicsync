@@ -27,7 +27,21 @@ class EncounterPolicy
         }
 
         if ($user->hasRole('physician')) {
-            return $encounter->physician_id === $user->physician?->id;
+            $physicianId = $user->physician?->id;
+
+            if ($physicianId === null) {
+                return false;
+            }
+
+            if ($encounter->physician_id === $physicianId) {
+                return true;
+            }
+
+            // Continuity of care: a physician caring for the same patient (with an
+            // appointment on file) may view a colleague's prior encounter read-only.
+            return $encounter->patient()
+                ->whereHas('appointments', fn ($query) => $query->where('physician_id', $physicianId))
+                ->exists();
         }
 
         if ($user->hasRole('patient')) {
