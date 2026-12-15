@@ -911,6 +911,9 @@ document.addEventListener('DOMContentLoaded', () => {
         cancelBtns.forEach((btn) => {
             btn.addEventListener('click', () => {
                 form.reset();
+                form.querySelectorAll('[data-toggle-reveal]').forEach((control) => {
+                    control.dispatchEvent(new Event('change'));
+                });
                 setEditing(false, false);
             });
         });
