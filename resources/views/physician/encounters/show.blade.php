@@ -21,6 +21,11 @@
     <x-page-header title="Encounter details"
                    description="{{ $encounter->encounter_number }} · {{ $encounter->encountered_at->isoFormat('dddd, MMM D, YYYY') }} · {{ $encounter->encountered_at->format('g:i A') }}">
         <x-slot:actions>
+            <a href="{{ route('physician.patients.show', $encounter->patient) }}" class="btn btn-primary no-print">
+                <x-icon name="clipboard" class="h-4 w-4" />
+                View full record
+                <x-icon name="arrow-right" class="h-4 w-4" />
+            </a>
             <button type="button" class="btn btn-secondary no-print" data-print>
                 <x-icon name="document" class="h-4 w-4" />
                 Print
@@ -42,6 +47,15 @@
                     </li>
                 @endforeach
             </ul>
+        </x-alert>
+    @endif
+
+    @php
+        $reportedAllergy = \App\Support\PatientIntake::reportedAllergy($encounter->patient->personal_social_history);
+    @endphp
+    @if ($reportedAllergy !== null)
+        <x-alert type="warning" class="mb-5" title="Patient-reported food / drug allergy">
+            <p class="text-xs">{{ $reportedAllergy }}</p>
         </x-alert>
     @endif
 
@@ -72,11 +86,6 @@
                             <p class="font-mono text-xs text-meta">{{ $encounter->patient->patient_number }}</p>
                         </div>
                     </div>
-                    <a href="{{ route('physician.patients.show', $encounter->patient) }}"
-                       class="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">
-                        View full record
-                        <x-icon name="arrow-right" class="h-3.5 w-3.5" />
-                    </a>
                 </div>
                 <div>
                     <p class="section-title">Status</p>
@@ -257,7 +266,8 @@
         </div>
     </div>
 
-    {{-- Forms --}}
+    {{-- Forms (editable only by the attending physician who recorded this encounter) --}}
+    @can('update', $encounter)
     <div class="no-print mt-6 grid gap-6 lg:grid-cols-2">
         {{-- Issue prescription --}}
         <div class="card self-start">
@@ -576,6 +586,11 @@
             </form>
         </div>
     </div>
+    @else
+        <x-alert type="info" class="no-print mt-6" title="Read-only clinical reference">
+            Recorded by Dr. {{ $encounter->physician->user->name }}. Only the attending physician who created this encounter can amend clinical notes or issue prescriptions.
+        </x-alert>
+    @endcan
 
     {{-- Print-only attending physician signature and license verification footer --}}
     <div class="print-only mt-10 border-t border-hairline pt-6">
