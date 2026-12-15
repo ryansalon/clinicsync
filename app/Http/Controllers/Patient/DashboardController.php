@@ -26,12 +26,21 @@ class DashboardController extends Controller
             ]);
         }
 
+        $today = now()->toDateString();
+        $currentTime = now()->format('H:i:s');
+
         $upcoming = $patient === null
             ? collect()
             : Appointment::query()
                 ->forPatient($patient->id)
                 ->active()
-                ->where('appointment_date', '>=', now()->toDateString())
+                ->where(function ($query) use ($today, $currentTime) {
+                    $query->whereDate('appointment_date', '>', $today)
+                        ->orWhere(function ($sameDay) use ($today, $currentTime) {
+                            $sameDay->whereDate('appointment_date', $today)
+                                ->where('end_time', '>', $currentTime);
+                        });
+                })
                 ->with('physician.user')
                 ->orderBy('appointment_date')
                 ->orderBy('start_time')
@@ -51,11 +60,9 @@ class DashboardController extends Controller
             'recentPrescriptions' => $patient === null
                 ? collect()
                 : $patient->prescriptions()->with('physician.user')->latest('issued_at')->limit(3)->get(),
-            'needsProfileCompletion' => $patient !== null && (
-                blank($patient->blood_type)
-                || blank($patient->emergency_contact_name)
-                || blank($patient->emergency_contact_phone)
-            ),
+            'needsProfileCompletion' => $patient !== null && ! $patient->hasCompletedProfile(),
+            'requiresProfileBeforeBooking' => $patient !== null && $patient->requiresProfileCompletionBeforeBooking(),
+            'missingProfileFields' => $patient === null ? [] : $patient->missingProfileFields(),
         ]);
     }
 
@@ -73,8 +80,11 @@ class DashboardController extends Controller
             ->orderByDesc('queue_number')
             ->get();
 
+        $currentTime = now()->format('H:i:s');
+
         $appointment = $todayAppointments->first(
-            fn (Appointment $item) => in_array($item->status, [Appointment::STATUS_PENDING, Appointment::STATUS_CONFIRMED], true),
+            fn (Appointment $item) => in_array($item->status, [Appointment::STATUS_PENDING, Appointment::STATUS_CONFIRMED], true)
+                && $item->end_time > $currentTime,
         ) ?? $todayAppointments->firstWhere('status', Appointment::STATUS_COMPLETED);
 
         if ($appointment === null) {
