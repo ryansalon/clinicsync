@@ -9,10 +9,13 @@ use App\Models\Encounter;
 use App\Models\Patient;
 use App\Models\Physician;
 use App\Models\User;
+use App\Services\PhysicianAvailability;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
 {
+    public function __construct(private readonly PhysicianAvailability $availability) {}
+
     /**
      * System administrator control center: live clinic pulse, 7-day volume, readiness checks and audit feed.
      */
@@ -23,9 +26,14 @@ class DashboardController extends Controller
 
         $todayQueue = Appointment::query()->forDate($today)->get(['status', 'source']);
         $weekAppointments = Appointment::query()
-            ->where('appointment_date', '>=', $weekStart)
-            ->where('appointment_date', '<=', $today)
+            ->whereDate('appointment_date', '>=', $weekStart)
+            ->whereDate('appointment_date', '<=', $today)
             ->get(['appointment_date', 'status', 'source']);
+
+        $clinicStatus = $this->availability->liveStatusForClinic(Physician::cachedRoster());
+        $todayWaiting = $clinicStatus['is_active_now']
+            ? $todayQueue->whereIn('status', [Appointment::STATUS_PENDING, Appointment::STATUS_CONFIRMED])->count()
+            : 0;
 
         $byDate = $weekAppointments->groupBy(fn (Appointment $a) => $a->appointment_date->toDateString());
         $trends = collect(range(6, 0))->map(function (int $daysAgo) use ($byDate) {
@@ -50,7 +58,7 @@ class DashboardController extends Controller
 
         return view('admin.dashboard', [
             'todayTotal' => $todayQueue->count(),
-            'todayWaiting' => $todayQueue->whereIn('status', [Appointment::STATUS_PENDING, Appointment::STATUS_CONFIRMED])->count(),
+            'todayWaiting' => $todayWaiting,
             'todayCompleted' => $todayQueue->where('status', Appointment::STATUS_COMPLETED)->count(),
             'todayEncounters' => Encounter::query()->whereDate('encountered_at', $today)->count(),
             'activeUsers' => User::query()->where('is_active', true)->count(),
