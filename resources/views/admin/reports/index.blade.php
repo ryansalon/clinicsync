@@ -123,27 +123,27 @@
                             <p class="font-semibold text-bright">
                                 {{ $row['physician'] ? 'Dr. '.$row['physician']->user->name : 'Unassigned' }}
                             </p>
-                            <span class="chip cs-num font-mono text-[11px]">{{ $row['total'] }} total</span>
+                            <span class="chip cs-num font-mono text-xs">{{ $row['total'] }} total</span>
                         </div>
                         <div class="grid grid-cols-5 divide-x divide-hairline rounded-md border border-hairline bg-canvas text-center text-xs cs-num">
                             <div class="py-1.5">
-                                <p class="font-mono text-[10px] text-meta">Pend</p>
+                                <p class="font-mono text-xs text-meta">Pend</p>
                                 <p class="font-semibold text-bright">{{ $row['pending'] }}</p>
                             </div>
                             <div class="py-1.5">
-                                <p class="font-mono text-[10px] text-meta">Conf</p>
+                                <p class="font-mono text-xs text-meta">Conf</p>
                                 <p class="font-semibold text-bright">{{ $row['confirmed'] }}</p>
                             </div>
                             <div class="py-1.5">
-                                <p class="font-mono text-[10px] text-meta">Done</p>
+                                <p class="font-mono text-xs text-meta">Done</p>
                                 <p class="font-semibold text-ok">{{ $row['completed'] }}</p>
                             </div>
                             <div class="py-1.5">
-                                <p class="font-mono text-[10px] text-meta">Canc</p>
+                                <p class="font-mono text-xs text-meta">Canc</p>
                                 <p class="font-semibold text-bright">{{ $row['cancelled'] }}</p>
                             </div>
                             <div class="py-1.5">
-                                <p class="font-mono text-[10px] text-meta">NS</p>
+                                <p class="font-mono text-xs text-meta">NS</p>
                                 <p class="font-semibold text-danger">{{ $row['no_show'] }}</p>
                             </div>
                         </div>
