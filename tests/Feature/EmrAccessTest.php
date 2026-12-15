@@ -139,6 +139,53 @@ class EmrAccessTest extends TestCase
         $this->assertSame('Updated diagnosis', $encounter->fresh()->diagnosis);
     }
 
+    public function test_a_physician_caring_for_a_patient_can_view_a_colleagues_prior_encounter_read_only(): void
+    {
+        [, $patient] = $this->patientAccount();
+        [, $originalPhysician] = $this->physicianAccount();
+        [$newPhysicianUser, $newPhysician] = $this->physicianAccount();
+        [$unassignedPhysicianUser] = $this->physicianAccount();
+
+        $encounter = $this->recordEncounter($patient, $originalPhysician, 'Prior viral bronchitis');
+
+        Appointment::create([
+            'patient_id' => $patient->id,
+            'physician_id' => $newPhysician->id,
+            'appointment_date' => now()->addDay()->toDateString(),
+            'start_time' => '10:00:00',
+            'end_time' => '10:15:00',
+            'status' => Appointment::STATUS_CONFIRMED,
+            'queue_number' => 1,
+        ]);
+
+        // Assigned physician can open the colleague's prior encounter read-only for clinical reference.
+        $this->actingAs($newPhysicianUser)
+            ->get(route('physician.encounters.show', $encounter))
+            ->assertOk()
+            ->assertSee('Prior viral bronchitis')
+            ->assertSee('Read-only clinical reference')
+            ->assertDontSee('Issue prescription')
+            ->assertDontSee('Save changes');
+
+        // Assigned physician still cannot edit or prescribe on another physician's encounter.
+        $this->actingAs($newPhysicianUser)
+            ->put(route('physician.encounters.update', $encounter), [
+                'diagnosis' => 'Tampered diagnosis',
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($newPhysicianUser)
+            ->post(route('physician.prescriptions.store', $encounter), [
+                'medication_name' => 'Amoxicillin',
+            ])
+            ->assertForbidden();
+
+        // An unrelated physician with no appointment for this patient remains blocked.
+        $this->actingAs($unassignedPhysicianUser)
+            ->get(route('physician.encounters.show', $encounter))
+            ->assertForbidden();
+    }
+
     public function test_a_physician_can_record_an_encounter_and_close_the_appointment(): void
     {
         [, $patient] = $this->patientAccount();
