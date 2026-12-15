@@ -9,7 +9,9 @@
         </div>
         <div>
             <p class="text-2xl font-bold tracking-tight text-warn cs-num">{{ $waiting->count() }}</p>
-            <p class="mt-0.5 text-xs text-meta">Ready for consultation</p>
+            <p class="mt-0.5 text-xs text-meta">
+                {{ ($scheduleStatus['is_active_now'] ?? true) ? 'Ready for consultation' : 'Outside clinic hours' }}
+            </p>
         </div>
     </div>
     <div class="ledger-cell">
@@ -36,7 +38,7 @@
                 <p class="text-2xl font-bold tracking-tight text-brand cs-num">{{ $encounterCount }}</p>
                 <p class="mt-0.5 text-xs text-meta">Signed chart notes</p>
             </div>
-            <span class="text-xs font-semibold text-brand opacity-0 transition group-hover:opacity-100">Log &rarr;</span>
+            <span class="text-xs font-semibold text-brand opacity-75 transition group-hover:opacity-100 group-focus-visible:opacity-100">Log &rarr;</span>
         </div>
     </a>
     <div class="ledger-cell">
@@ -53,22 +55,44 @@
     </div>
 </div>
 
-{{-- Next patient up spotlight --}}
-@if ($nextPatient)
+{{-- Next patient up spotlight (active clinic hours) or calm off-hours status --}}
+@if (! ($scheduleStatus['is_active_now'] ?? true))
+    @php
+        $offHoursTitle = ($scheduleStatus['state'] ?? '') === 'closed_day'
+            ? 'No clinic schedule today'
+            : 'No active schedule at this hour';
+    @endphp
+    <x-alert type="info" class="mt-5" :title="$offHoursTitle">
+        <p class="text-sm">
+            @if (($scheduleStatus['state'] ?? '') === 'closed_day')
+                You have no scheduled clinic hours today.
+            @elseif (($scheduleStatus['state'] ?? '') === 'before_hours')
+                Clinic hours today are <strong class="cs-num font-mono">{{ $scheduleStatus['hours_label'] }}</strong>. Live queue opens when your shift starts.
+            @else
+                Today's clinic hours (<strong class="cs-num font-mono">{{ $scheduleStatus['hours_label'] }}</strong>) have ended.
+            @endif
+            @if (! empty($scheduleStatus['next_window_label']))
+                Next schedule: <strong class="cs-num">{{ $scheduleStatus['next_window_label'] }}</strong>.
+            @endif
+            Check your upcoming appointments below.
+        </p>
+    </x-alert>
+@elseif ($nextPatient)
     <section class="mt-5 rounded-lg border border-brand-border bg-brand-tint/80 p-5">
         <div class="flex flex-wrap items-center justify-between gap-4">
             <div class="flex min-w-0 items-center gap-4">
                 <div class="flex h-14 min-w-14 shrink-0 flex-col items-center justify-center rounded-md bg-brand px-3 text-white">
-                    <span class="font-mono text-[10px] font-semibold tracking-wider text-brand-tint uppercase">Next</span>
+                    <span class="font-mono text-xs font-semibold tracking-wide text-brand-tint uppercase">Next</span>
                     <span class="font-mono text-lg leading-tight font-bold cs-num">#{{ $nextPatient->queue_number }}</span>
                 </div>
                 <div class="min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
-                        <p class="font-mono text-[11px] font-semibold tracking-wider text-brand uppercase">Next patient up</p>
+                        <p class="font-mono text-xs font-semibold tracking-wide text-brand uppercase">Next patient up</p>
+                        <x-patient-visit-badge :patient="$nextPatient->patient" />
                         @if ($nextPatient->patient->activeAllergies->isNotEmpty())
-                            <span class="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-tint px-2.5 py-0.5 text-[11px] font-semibold text-danger">
-                                <x-icon name="exclamation-triangle" class="h-3 w-3" />
-                                Allergies: {{ $nextPatient->patient->activeAllergies->pluck('allergen')->take(3)->implode(', ') }}
+                            <span class="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-tint px-2.5 py-0.5 text-xs font-semibold text-danger">
+                                <x-icon name="exclamation-triangle" class="h-3.5 w-3.5 shrink-0" />
+                                Allergies: {{ $nextPatient->patient->activeAllergies->pluck('allergen')->implode(', ') }}
                             </span>
                         @endif
                     </div>
