@@ -21,6 +21,7 @@
     --color-rail-hover: var(--cs-rail-hover);
     --color-hairline: var(--cs-border);
     --color-hairline-2: var(--cs-border-strong);
+    --color-control-border: var(--cs-control-border);
     --color-bright: var(--cs-ink);
     --color-read: var(--cs-ink-read);
     --color-meta: var(--cs-ink-muted);
@@ -61,9 +62,10 @@
     --cs-rail-hover: #e2ddd1;
     --cs-border: #dfdbd0;
     --cs-border-strong: #ccc6b8;
+    --cs-control-border: #8f897c;
     --cs-ink: #18201d;
     --cs-ink-read: #2d3631;
-    --cs-ink-muted: #565e58;
+    --cs-ink-muted: #4a524d;
     --cs-brand: #1e4976;
     --cs-brand-strong: #163759;
     --cs-brand-tint: #eaf1f7;
@@ -176,7 +178,7 @@
     }
 
     .nav-group-label {
-        @apply mt-6 mb-1.5 flex items-center gap-2 px-3 font-mono text-[10px] font-semibold tracking-wider text-meta uppercase first:mt-0;
+        @apply mt-6 mb-1.5 flex items-center gap-2 px-3 font-mono text-xs font-semibold tracking-[0.06em] text-meta uppercase first:mt-0;
     }
 
     /* ------------------------------------------------------------------ */
@@ -211,7 +213,7 @@
     }
 
     .section-title {
-        @apply font-mono text-[11px] font-semibold tracking-wider text-meta uppercase;
+        @apply font-mono text-xs font-semibold tracking-[0.05em] text-read uppercase;
     }
 
     .divider {
@@ -336,15 +338,7 @@
     }
 
     button:not(.btn):not(.tab-btn):not(:disabled) {
-        transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
-    }
-
-    button:not(.btn):not(.tab-btn):not(:disabled):hover {
-        transform: translateY(-1px);
-    }
-
-    button:not(.btn):not(.tab-btn):not(:disabled):active {
-        transform: translateY(0) scale(0.97);
+        transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
     }
 
     /* ------------------------------------------------------------------ */
@@ -363,7 +357,7 @@
     }
 
     .input {
-        @apply block min-h-11 w-full rounded-md border border-hairline-2 bg-surface px-3 py-2 text-sm text-bright transition-colors duration-150 placeholder:text-meta/80 focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/15 disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-meta md:min-h-10;
+        @apply block min-h-11 w-full rounded-md border border-control-border bg-surface px-3 py-2 text-sm text-bright transition-colors duration-150 placeholder:text-meta focus:border-brand focus:outline-none focus:ring-3 focus:ring-brand/15 disabled:cursor-not-allowed disabled:border-hairline disabled:bg-surface-subtle disabled:text-meta md:min-h-10;
     }
 
     .input-invalid {
@@ -382,7 +376,7 @@
     /* Tables                                                             */
     /* ------------------------------------------------------------------ */
     .table-head {
-        @apply border-b border-hairline bg-surface-subtle px-4 py-2.5 text-left font-mono text-[10px] font-semibold tracking-wider text-meta uppercase;
+        @apply border-b border-hairline bg-surface-subtle px-4 py-2.5 text-left font-mono text-xs font-semibold tracking-[0.04em] text-read uppercase;
     }
 
     .table-cell {
@@ -436,7 +430,7 @@
     /* Visit channel tags stay visually subordinate to clinical statuses */
     .badge-online,
     .badge-walk_in {
-        @apply rounded-md border border-hairline-2 bg-surface font-mono text-[11px] font-medium text-read;
+        @apply rounded-md border border-hairline-2 bg-surface font-mono text-xs font-medium text-read;
     }
 
     .badge-online::before,
@@ -492,7 +486,7 @@
     }
 
     .stat-label {
-        @apply font-mono text-[10px] font-semibold tracking-wider text-meta uppercase;
+        @apply font-mono text-xs font-semibold tracking-[0.04em] text-meta uppercase;
     }
 
     .stat-value {
