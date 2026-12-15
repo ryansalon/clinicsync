@@ -105,9 +105,83 @@
                         @endif
                     </dd>
                 </div>
+                @if ($patient->nationality || $patient->religion || $patient->person_type || $patient->campus || $patient->department)
+                    <div class="px-5 py-3.5">
+                        <dt class="section-title">Nationality · Religion</dt>
+                        <dd class="mt-1 text-sm text-bright">{{ $patient->nationality ?: '—' }} · {{ $patient->religion ?: '—' }}</dd>
+                    </div>
+                    <div class="px-5 py-3.5">
+                        <dt class="section-title">Campus</dt>
+                        <dd class="mt-1 text-sm text-bright">{{ $patient->campus ?: '—' }}</dd>
+                    </div>
+                    <div class="px-5 py-3.5">
+                        <dt class="section-title">Department · Level</dt>
+                        <dd class="mt-1 text-sm text-bright">
+                            {{ $patient->department ?: '—' }}
+                            @if ($patient->designation_year_level)
+                                · {{ $patient->designation_year_level }}
+                            @endif
+                        </dd>
+                    </div>
+                @endif
             </dl>
         </div>
     </section>
+
+    @php
+        $intakeMedical = \App\Support\PatientIntake::selectedLabels($patient->medical_history_intake, \App\Support\PatientIntake::MEDICAL_CONDITIONS);
+        $intakeFamily = \App\Support\PatientIntake::selectedLabels($patient->family_history_intake, \App\Support\PatientIntake::FAMILY_CONDITIONS);
+        $intakePersonalSocial = \App\Support\PatientIntake::activePersonalSocial($patient->personal_social_history);
+        $hasIntake = $intakeMedical !== [] || $intakeFamily !== [] || $intakePersonalSocial !== [];
+    @endphp
+
+    @if ($hasIntake)
+        <section class="card mt-6">
+            <div class="card-header flex flex-wrap items-center justify-between gap-2">
+                <x-card-title>Self-reported health history</x-card-title>
+                <a href="{{ route('patient.profile') }}#health-history" class="no-print text-xs font-semibold text-brand hover:underline">
+                    Update in Profile &rarr;
+                </a>
+            </div>
+            <div class="card-body space-y-4">
+                @if ($intakeMedical !== [])
+                    <div>
+                        <p class="section-title">Medical history</p>
+                        <ul class="mt-1.5 flex flex-wrap gap-1.5">
+                            @foreach ($intakeMedical as $item)
+                                <li class="chip bg-surface text-xs text-bright">{{ $item }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                @if ($intakeFamily !== [])
+                    <div class="{{ $intakeMedical !== [] ? 'border-t border-hairline pt-4' : '' }}">
+                        <p class="section-title">Family history</p>
+                        <ul class="mt-1.5 flex flex-wrap gap-1.5">
+                            @foreach ($intakeFamily as $item)
+                                <li class="chip bg-surface text-xs text-bright">{{ $item }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                @if ($intakePersonalSocial !== [])
+                    <div class="{{ ($intakeMedical !== [] || $intakeFamily !== []) ? 'border-t border-hairline pt-4' : '' }}">
+                        <p class="section-title">Personal &amp; social history</p>
+                        <ul class="mt-1.5 space-y-1 text-sm text-read">
+                            @foreach ($intakePersonalSocial as $entry)
+                                <li>
+                                    <strong class="font-semibold text-bright">{{ $entry['short'] }}:</strong>
+                                    {{ $entry['details'] ?: 'Yes' }}
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+            </div>
+        </section>
+    @endif
 
     {{-- Medical history --}}
     <section id="medical-history" class="card mt-6 scroll-mt-20">
@@ -305,11 +379,11 @@
                                     <p class="section-title mb-2">Vital signs</p>
                                     <dl class="grid grid-cols-2 divide-x divide-y divide-hairline border-y border-hairline bg-canvas/70 sm:grid-cols-4">
                                         <div class="px-3 py-2">
-                                            <dt class="font-mono text-[10px] font-semibold text-meta uppercase">Temp</dt>
+                                            <dt class="font-mono text-xs font-semibold text-read uppercase">Temp</dt>
                                             <dd class="cs-num font-mono text-sm font-medium text-bright">{{ $encounter->vitals->temperature_c ?? '—' }} °C</dd>
                                         </div>
                                         <div class="px-3 py-2">
-                                            <dt class="font-mono text-[10px] font-semibold text-meta uppercase">BP</dt>
+                                            <dt class="font-mono text-xs font-semibold text-read uppercase">BP</dt>
                                             <dd class="cs-num font-mono text-sm font-medium text-bright">
                                                 @if ($encounter->vitals->systolic_bp && $encounter->vitals->diastolic_bp)
                                                     {{ $encounter->vitals->systolic_bp }}/{{ $encounter->vitals->diastolic_bp }} mmHg
@@ -319,27 +393,27 @@
                                             </dd>
                                         </div>
                                         <div class="px-3 py-2">
-                                            <dt class="font-mono text-[10px] font-semibold text-meta uppercase">Heart rate</dt>
+                                            <dt class="font-mono text-xs font-semibold text-read uppercase">Heart rate</dt>
                                             <dd class="cs-num font-mono text-sm font-medium text-bright">{{ $encounter->vitals->heart_rate ?? '—' }} bpm</dd>
                                         </div>
                                         <div class="px-3 py-2">
-                                            <dt class="font-mono text-[10px] font-semibold text-meta uppercase">Resp rate</dt>
+                                            <dt class="font-mono text-xs font-semibold text-read uppercase">Resp rate</dt>
                                             <dd class="cs-num font-mono text-sm font-medium text-bright">{{ $encounter->vitals->respiratory_rate ?? '—' }} /min</dd>
                                         </div>
                                         <div class="px-3 py-2">
-                                            <dt class="font-mono text-[10px] font-semibold text-meta uppercase">Weight</dt>
+                                            <dt class="font-mono text-xs font-semibold text-read uppercase">Weight</dt>
                                             <dd class="cs-num font-mono text-sm font-medium text-bright">{{ $encounter->vitals->weight_kg ?? '—' }} kg</dd>
                                         </div>
                                         <div class="px-3 py-2">
-                                            <dt class="font-mono text-[10px] font-semibold text-meta uppercase">Height</dt>
+                                            <dt class="font-mono text-xs font-semibold text-read uppercase">Height</dt>
                                             <dd class="cs-num font-mono text-sm font-medium text-bright">{{ $encounter->vitals->height_cm ?? '—' }} cm</dd>
                                         </div>
                                         <div class="px-3 py-2">
-                                            <dt class="font-mono text-[10px] font-semibold text-meta uppercase">SpO₂</dt>
+                                            <dt class="font-mono text-xs font-semibold text-read uppercase">SpO₂</dt>
                                             <dd class="cs-num font-mono text-sm font-medium text-bright">{{ $encounter->vitals->spo2 ?? '—' }} %</dd>
                                         </div>
                                         <div class="px-3 py-2">
-                                            <dt class="font-mono text-[10px] font-semibold text-meta uppercase">BMI</dt>
+                                            <dt class="font-mono text-xs font-semibold text-read uppercase">BMI</dt>
                                             <dd class="cs-num font-mono text-sm font-medium text-bright">{{ $encounter->vitals->bmi ?? '—' }}</dd>
                                         </div>
                                     </dl>
