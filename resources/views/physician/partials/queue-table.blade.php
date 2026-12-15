@@ -1,16 +1,16 @@
 <div class="card">
     <div class="card-header flex flex-wrap items-center justify-between gap-3">
         <div>
-            <h2 class="text-sm font-semibold tracking-tight text-bright">Consultation queue</h2>
+            <h2 class="text-base font-semibold tracking-[-0.015em] text-bright">Consultation queue</h2>
             <p class="mt-0.5 text-xs text-meta cs-num">{{ now()->isoFormat('dddd, MMM D, YYYY') }}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <span class="chip border-brand-border bg-brand-tint text-brand">
                 <span class="h-2 w-2 rounded-full bg-brand" aria-hidden="true"></span>
                 <span>Live updates</span>
-                <span data-poll-status="live-physician-queue" class="font-mono text-[11px] text-meta">· Auto</span>
+                <span data-poll-status="live-physician-queue" class="font-mono text-xs text-brand">· Auto</span>
             </span>
-            <span class="chip cs-num font-mono text-[11px]">
+            <span class="chip cs-num font-mono text-xs">
                 <x-icon name="users" class="h-3.5 w-3.5 text-meta" />
                 {{ $queue->count() }} in queue
             </span>
@@ -39,10 +39,11 @@
                                class="font-semibold text-bright hover:text-brand hover:underline">
                                 {{ $appointment->patient->user->name }}
                             </a>
+                            <x-patient-visit-badge :patient="$appointment->patient" />
                             @if ($appointment->patient->activeAllergies->isNotEmpty())
-                                <span class="rounded-full border border-danger-border bg-danger-tint px-2 py-0.5 text-[10px] font-semibold text-danger"
-                                      title="{{ $appointment->patient->activeAllergies->pluck('allergen')->implode(', ') }}">
-                                    Allergies: {{ $appointment->patient->activeAllergies->pluck('allergen')->take(2)->implode(', ') }}@if ($appointment->patient->activeAllergies->count() > 2) +{{ $appointment->patient->activeAllergies->count() - 2 }}@endif
+                                <span class="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-tint px-2 py-0.5 text-xs font-semibold text-danger">
+                                    <x-icon name="exclamation-triangle" class="h-3.5 w-3.5 shrink-0" />
+                                    Allergies: {{ $appointment->patient->activeAllergies->pluck('allergen')->implode(', ') }}
                                 </span>
                             @endif
                         </div>
@@ -59,8 +60,11 @@
                 </div>
 
                 <div class="border-t border-hairline pt-2.5">
+                    @php
+                        $isPrimaryAction = $isCallingRow || ($nextPatient !== null && $nextPatient->id === $appointment->id);
+                    @endphp
                     @if (in_array($appointment->status, ['pending', 'confirmed'], true))
-                        <a href="{{ route('physician.consultation', $appointment) }}" class="btn btn-primary btn-sm w-full">
+                        <a href="{{ route('physician.consultation', $appointment) }}" class="btn {{ $isPrimaryAction ? 'btn-primary' : 'btn-secondary' }} btn-sm w-full">
                             Start consultation
                             <x-icon name="arrow-right" class="h-4 w-4" />
                         </a>
@@ -83,15 +87,21 @@
             </article>
         @empty
             <div class="p-8">
-                <x-empty icon="clock" title="No patients are queued"
-                         description="No patients are queued for today. New arrivals will appear here as they check in.">
-                    <x-slot:action>
-                        <a href="{{ route('physician.availability.index') }}" class="btn btn-secondary btn-sm">
-                            <x-icon name="calendar" class="h-4 w-4" />
-                            Manage availability
-                        </a>
-                    </x-slot:action>
-                </x-empty>
+                @if (! ($scheduleStatus['is_active_now'] ?? true))
+                    <x-empty icon="clock"
+                             :title="($scheduleStatus['state'] ?? '') === 'closed_day' ? 'No clinic schedule today' : 'No active schedule at this hour'"
+                             description="Only upcoming appointments are scheduled outside clinic hours. Review your upcoming schedule below." />
+                @else
+                    <x-empty icon="clock" title="No patients are queued"
+                             description="No patients are queued for today. New arrivals will appear here as they check in.">
+                        <x-slot:action>
+                            <a href="{{ route('physician.availability.index') }}" class="btn btn-secondary btn-sm">
+                                <x-icon name="calendar" class="h-4 w-4" />
+                                Manage availability
+                            </a>
+                        </x-slot:action>
+                    </x-empty>
+                @endif
             </div>
         @endforelse
     </div>
@@ -131,10 +141,11 @@
                                                class="font-semibold text-bright hover:text-brand hover:underline">
                                                 {{ $appointment->patient->user->name }}
                                             </a>
+                                            <x-patient-visit-badge :patient="$appointment->patient" />
                                             @if ($appointment->patient->activeAllergies->isNotEmpty())
-                                                <span class="rounded-full border border-danger-border bg-danger-tint px-2 py-0.5 text-[10px] font-semibold text-danger"
-                                                      title="{{ $appointment->patient->activeAllergies->pluck('allergen')->implode(', ') }}">
-                                                    Allergies: {{ $appointment->patient->activeAllergies->pluck('allergen')->take(2)->implode(', ') }}@if ($appointment->patient->activeAllergies->count() > 2) +{{ $appointment->patient->activeAllergies->count() - 2 }}@endif
+                                                <span class="inline-flex items-center gap-1 rounded-full border border-danger-border bg-danger-tint px-2 py-0.5 text-xs font-semibold text-danger">
+                                                    <x-icon name="exclamation-triangle" class="h-3.5 w-3.5 shrink-0" />
+                                                    Allergies: {{ $appointment->patient->activeAllergies->pluck('allergen')->implode(', ') }}
                                                 </span>
                                             @endif
                                         </div>
@@ -154,8 +165,11 @@
                                 </span>
                             </td>
                             <td class="table-cell text-right">
+                                @php
+                                    $isPrimaryAction = $isCallingRow || ($nextPatient !== null && $nextPatient->id === $appointment->id);
+                                @endphp
                                 @if (in_array($appointment->status, ['pending', 'confirmed'], true))
-                                    <a href="{{ route('physician.consultation', $appointment) }}" class="btn btn-primary btn-sm">
+                                    <a href="{{ route('physician.consultation', $appointment) }}" class="btn {{ $isPrimaryAction ? 'btn-primary' : 'btn-secondary' }} btn-sm">
                                         Start consultation
                                         <x-icon name="arrow-right" class="h-4 w-4" />
                                     </a>
@@ -181,15 +195,21 @@
             </table>
         @else
             <div class="p-8">
-                <x-empty icon="clock" title="No patients are queued"
-                         description="No patients are queued for today. New arrivals will appear here as they check in.">
-                    <x-slot:action>
-                        <a href="{{ route('physician.availability.index') }}" class="btn btn-secondary btn-sm">
-                            <x-icon name="calendar" class="h-4 w-4" />
-                            Manage availability
-                        </a>
-                    </x-slot:action>
-                </x-empty>
+                @if (! ($scheduleStatus['is_active_now'] ?? true))
+                    <x-empty icon="clock"
+                             :title="($scheduleStatus['state'] ?? '') === 'closed_day' ? 'No clinic schedule today' : 'No active schedule at this hour'"
+                             description="Only upcoming appointments are scheduled outside clinic hours. Review your upcoming schedule below." />
+                @else
+                    <x-empty icon="clock" title="No patients are queued"
+                             description="No patients are queued for today. New arrivals will appear here as they check in.">
+                        <x-slot:action>
+                            <a href="{{ route('physician.availability.index') }}" class="btn btn-secondary btn-sm">
+                                <x-icon name="calendar" class="h-4 w-4" />
+                                Manage availability
+                            </a>
+                        </x-slot:action>
+                    </x-empty>
+                @endif
             </div>
         @endif
     </div>
