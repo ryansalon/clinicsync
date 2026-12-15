@@ -70,7 +70,7 @@ class ReportController extends Controller
                     $this->csvSafe($appointment->patient?->user?->name ?? 'Unknown'),
                     $this->csvSafe($appointment->patient?->patient_number ?? ''),
                     $this->csvSafe('Dr. '.($appointment->physician?->user?->name ?? 'Unknown')),
-                    $appointment->start_time,
+                    Carbon::parse($appointment->start_time)->isoFormat('h:mm A'),
                     $appointment->source,
                     $appointment->status,
                     $this->csvSafe($appointment->chief_complaint),
@@ -109,6 +109,7 @@ class ReportController extends Controller
         $appointments = Appointment::query()
             ->forDate($date)
             ->with(['patient.user', 'physician.user'])
+            ->orderBy('queue_number')
             ->get();
 
         $encountersQuery = Encounter::query()
