@@ -282,6 +282,8 @@ class ProductionReadinessTest extends TestCase
 
     public function test_role_dashboards_render_new_operational_widgets_and_polling_payloads(): void
     {
+        $this->travelTo(now()->startOfDay()->addHours(9));
+
         $patientUser = $this->createUserWithRole('patient');
         $patient = $this->makePatientProfile($patientUser, [
             'blood_type' => null,
@@ -289,6 +291,7 @@ class ProductionReadinessTest extends TestCase
         ]);
         $physicianUser = $this->createUserWithRole('physician');
         $physician = $this->makePhysicianProfile($physicianUser);
+        $this->openPhysicianSchedule($physician);
         $receptionist = $this->createUserWithRole('receptionist');
 
         $today = now()->toDateString();
