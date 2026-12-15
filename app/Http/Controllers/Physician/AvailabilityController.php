@@ -112,6 +112,7 @@ class AvailabilityController extends Controller
 
         $physician->update($validated);
 
+        Physician::flushRosterCache();
         PhysicianAvailability::flushCalendarCache();
         AuditLogger::log($request->user(), 'physician.limit_updated', $physician, $before, $validated);
 
