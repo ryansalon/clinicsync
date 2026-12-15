@@ -27,6 +27,7 @@ class ClinicWorkflowSimulationTest extends TestCase
 
     public function test_a_full_clinic_day_can_be_simulated_end_to_end(): void
     {
+        $this->travelTo(now()->startOfDay()->addHours(8));
         Notification::fake();
 
         // ================================================================
@@ -59,6 +60,10 @@ class ClinicWorkflowSimulationTest extends TestCase
         $this->assertNotNull($maria->patient);
         $this->assertMatchesRegularExpression('/^PT-\d{6}$/', $maria->patient->patient_number);
         $this->assertTrue(AuditLog::where('action', 'user.registered')->where('user_id', $maria->id)->exists());
+
+        // New patients must complete their profile intake before booking.
+        $this->get(route('patient.appointments.create'))->assertRedirect(route('patient.profile'));
+        $this->completeOnboardingProfile($maria);
 
         $this->post(route('patient.appointments.store'), [
             'physician_id' => $physician->id,
@@ -104,6 +109,7 @@ class ClinicWorkflowSimulationTest extends TestCase
         ])->assertRedirect(route('patient.dashboard'));
 
         $john = User::where('email', 'john.reyes@clinicsync.test')->firstOrFail();
+        $this->completeOnboardingProfile($john);
 
         $this->post(route('patient.appointments.store'), [
             'physician_id' => $physician->id,
@@ -359,6 +365,7 @@ class ClinicWorkflowSimulationTest extends TestCase
 
     public function test_removing_a_queued_appointment_keeps_its_queue_number_reserved(): void
     {
+        $this->travelTo(now()->startOfDay()->addHours(8));
         Notification::fake();
 
         foreach (['administrator', 'receptionist', 'physician', 'patient'] as $role) {
@@ -401,5 +408,42 @@ class ClinicWorkflowSimulationTest extends TestCase
         ])->assertRedirect();
 
         $this->assertSame(2, Appointment::withoutTrashed()->latest('id')->firstOrFail()->queue_number);
+    }
+
+    private function completeOnboardingProfile(User $user): void
+    {
+        $patient = $user->patient()->firstOrFail();
+
+        $this->patch(route('profile.update'), [
+            'redirect_to' => 'patient.profile',
+            'first_name' => $patient->first_name ?: 'Patient',
+            'middle_name' => $patient->middle_name,
+            'last_name' => $patient->last_name ?: 'User',
+            'date_of_birth' => $patient->date_of_birth?->toDateString() ?: '1998-04-12',
+            'sex' => $patient->sex ?: 'female',
+            'phone' => '09171234567',
+            'nationality' => 'Filipino',
+            'civil_status' => 'single',
+            'religion' => 'Roman Catholic',
+            'person_type' => 'student',
+            'designation_year_level' => '3rd Year',
+            'campus' => 'CPSC Main Campus (Balbagon, Mambajao)',
+            'department' => 'IEIT - B.S. in Information Technology (BSIT)',
+            'brothers_count' => 1,
+            'sisters_count' => 1,
+            'last_school_attended' => 'Mambajao National High School',
+            'last_school_address' => 'Balbagon, Mambajao, Camiguin',
+            'blood_type' => 'O+',
+            'address' => 'Balbagon, Mambajao, Camiguin',
+            'emergency_contact_name' => 'Elena Santos',
+            'emergency_contact_phone' => '09181112233',
+            'emergency_contact_relationship' => 'Mother',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('patient.profile'));
+
+        $this->patch(route('profile.health-history.update'), [
+            'medical_conditions' => [],
+            'family_conditions' => [],
+            'personal_social' => [],
+        ])->assertSessionHasNoErrors()->assertRedirect(route('patient.profile'));
     }
 }
