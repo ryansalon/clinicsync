@@ -9,6 +9,7 @@ use App\Models\Patient;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\SequenceGenerator;
+use App\Support\PatientIntake;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -40,8 +41,13 @@ class RegisteredUserController extends Controller
 
             $user->assignRole(Role::Patient->value);
 
+            $nameParts = PatientIntake::splitName((string) $request->string('name'));
+
             $user->patient()->create([
                 'patient_number' => $this->generatePatientNumber(),
+                'first_name' => $nameParts['first_name'] !== '' ? $nameParts['first_name'] : null,
+                'middle_name' => $nameParts['middle_name'] !== '' ? $nameParts['middle_name'] : null,
+                'last_name' => $nameParts['last_name'] !== '' ? $nameParts['last_name'] : null,
                 'date_of_birth' => $request->input('date_of_birth'),
                 'sex' => $request->input('sex'),
                 'civil_status' => $request->input('civil_status'),
