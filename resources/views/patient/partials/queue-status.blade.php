@@ -16,11 +16,11 @@
             <div class="flex flex-wrap items-center justify-between gap-4 bg-brand-tint/80 px-5 py-4">
                 <div class="flex items-center gap-4">
                     <div class="flex h-14 min-w-14 shrink-0 flex-col items-center justify-center rounded-md bg-brand px-3 text-white">
-                        <span class="font-mono text-[10px] font-semibold tracking-wider text-brand-tint uppercase">Queue</span>
+                        <span class="font-mono text-xs font-semibold tracking-wide text-brand-tint uppercase">Queue</span>
                         <span class="cs-num font-mono text-xl leading-tight font-bold">#{{ $queueAppointment->queue_number }}</span>
                     </div>
                     <div class="min-w-0">
-                        <p class="font-mono text-[11px] font-semibold tracking-wider text-brand uppercase">
+                        <p class="font-mono text-xs font-semibold tracking-wide text-brand uppercase">
                             In today's queue · {{ $queueAppointment->physician?->user?->name ? 'Dr. '.$queueAppointment->physician->user->name : 'Clinic physician' }}
                         </p>
                         <p class="cs-num mt-0.5 text-lg font-bold tracking-tight text-bright sm:text-xl">
@@ -57,7 +57,7 @@
                     @foreach ($pipelineSteps as $step)
                         <li class="flex flex-col items-center gap-1" @if ($step['current']) aria-current="step" @endif>
                             <span class="h-1.5 w-full rounded-full {{ $step['done'] || $step['current'] ? 'bg-brand' : 'bg-hairline' }}"></span>
-                            <span class="text-[11px] {{ $step['current'] ? 'font-semibold text-brand' : ($step['done'] ? 'font-medium text-bright' : 'text-meta') }}">
+                            <span class="text-xs {{ $step['current'] ? 'font-semibold text-brand' : ($step['done'] ? 'font-medium text-bright' : 'text-meta') }}">
                                 {{ $step['label'] }}
                             </span>
                         </li>
@@ -98,7 +98,7 @@
                         <x-icon name="check-circle" class="h-6 w-6" />
                     </span>
                     <div class="min-w-0">
-                        <p class="font-mono text-[11px] font-semibold tracking-wider text-ok uppercase">Visit complete</p>
+                        <p class="font-mono text-xs font-semibold tracking-wide text-ok uppercase">Visit complete</p>
                         <p class="cs-num mt-0.5 text-base font-semibold text-bright">
                             Your consultation today has finished — queue #{{ $queueAppointment->queue_number }}.
                         </p>
