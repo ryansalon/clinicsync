@@ -76,6 +76,8 @@ class ClinicalPolishTest extends TestCase
 
     public function test_physician_can_record_and_toggle_allergies_and_add_medical_history_on_patient_chart(): void
     {
+        $this->travelTo(now()->startOfDay()->addHours(9));
+
         $physicianUser = $this->createUserWithRole('physician');
         $physician = $this->makePhysicianProfile($physicianUser);
         $this->openPhysicianSchedule($physician);
@@ -141,5 +143,84 @@ class ClinicalPolishTest extends TestCase
         $this->assertSame('Essential hypertension', $history->condition_name);
         $this->assertSame('chronic', $history->status);
         $this->assertTrue(AuditLog::where('action', 'medical_history.recorded')->exists());
+    }
+
+    public function test_receptionist_and_physician_see_upcoming_monthly_booking_cards_and_top_daily_capacity(): void
+    {
+        $receptionist = $this->createUserWithRole('receptionist');
+        $physicianUser = $this->createUserWithRole('physician');
+        $physician = $this->makePhysicianProfile($physicianUser);
+        $otherPhysician = $this->makePhysicianProfile($this->createUserWithRole('physician'));
+
+        $patientUser = $this->createUserWithRole('patient');
+        $patient = $this->makePatientProfile($patientUser);
+
+        $nextMonthDate = now()->addMonthNoOverflow()->startOfMonth()->addDays(4);
+        $twoMonthsDate = now()->addMonthsNoOverflow(2)->startOfMonth()->addDays(6);
+
+        Appointment::create([
+            'patient_id' => $patient->id,
+            'physician_id' => $physician->id,
+            'appointment_date' => $nextMonthDate->toDateString(),
+            'start_time' => '09:00:00',
+            'end_time' => '09:15:00',
+            'queue_number' => 1,
+            'status' => Appointment::STATUS_CONFIRMED,
+            'source' => 'online',
+        ]);
+
+        // Cancelled appointment must not be counted in upcoming monthly totals.
+        Appointment::create([
+            'patient_id' => $patient->id,
+            'physician_id' => $physician->id,
+            'appointment_date' => $nextMonthDate->toDateString(),
+            'start_time' => '10:00:00',
+            'end_time' => '10:15:00',
+            'queue_number' => 2,
+            'status' => Appointment::STATUS_CANCELLED,
+            'source' => 'online',
+        ]);
+
+        // Another physician's booking two months ahead should appear for receptionist, not for $physician.
+        Appointment::create([
+            'patient_id' => $patient->id,
+            'physician_id' => $otherPhysician->id,
+            'appointment_date' => $twoMonthsDate->toDateString(),
+            'start_time' => '11:00:00',
+            'end_time' => '11:15:00',
+            'queue_number' => 1,
+            'status' => Appointment::STATUS_PENDING,
+            'source' => 'online',
+        ]);
+
+        $queueResponse = $this->actingAs($receptionist)
+            ->get(route('admin.queue.index'))
+            ->assertOk()
+            ->assertSee('Daily capacity:')
+            ->assertSee('Upcoming schedules by month')
+            ->assertSee($nextMonthDate->isoFormat('MMMM YYYY'))
+            ->assertSee($twoMonthsDate->isoFormat('MMMM YYYY'))
+            ->assertSee('1 booked');
+
+        $html = $queueResponse->getContent();
+        $this->assertLessThan(
+            strpos($html, 'In waiting line'),
+            strpos($html, 'Daily capacity:'),
+            'Daily capacity card should appear above the queue KPI strip.',
+        );
+
+        $this->actingAs($physicianUser)
+            ->get(route('physician.dashboard'))
+            ->assertOk()
+            ->assertSee('Upcoming schedules by month')
+            ->assertSee($nextMonthDate->isoFormat('MMMM YYYY'))
+            ->assertSee('1 booked')
+            ->assertDontSee($twoMonthsDate->isoFormat('MMMM YYYY'));
+
+        $this->actingAs($physicianUser)
+            ->get(route('physician.dashboard', ['month' => $nextMonthDate->format('Y-m')]))
+            ->assertOk()
+            ->assertSee($nextMonthDate->isoFormat('MMMM YYYY'))
+            ->assertSee($patientUser->name);
     }
 }
