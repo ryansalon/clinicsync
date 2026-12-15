@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Http\Controllers\Controller;
 use App\Models\PatientAttachment;
+use App\Models\Physician;
 use App\Services\AuditLogger;
 use App\Support\PatientIntake;
 use Illuminate\Http\RedirectResponse;
@@ -145,6 +146,10 @@ class ProfileController extends Controller
         }
 
         $user->save();
+
+        if ($user->physician !== null) {
+            Physician::flushRosterCache();
+        }
 
         if ($user->patient !== null) {
             $patientUpdates = [];
