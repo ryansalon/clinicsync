@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\Appointment;
 use App\Models\AuditLog;
+use App\Models\Patient;
 use App\Models\PatientAttachment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class PatientHealthProfileTest extends TestCase
@@ -331,5 +333,84 @@ class PatientHealthProfileTest extends TestCase
         $this->actingAs($otherPhysician)
             ->get(route('physician.patients.attachments.show', [$patient, $attachment]))
             ->assertForbidden();
+    }
+
+    public function test_patient_declared_allergy_shows_prominent_alert_on_physician_screens(): void
+    {
+        $patientUser = $this->createUserWithRole('patient');
+        $patient = $this->makePatientProfile($patientUser, [
+            'personal_social_history' => [
+                'allergies' => ['enabled' => true, 'details' => 'Penicillin and shrimp'],
+            ],
+        ]);
+
+        $physicianUser = $this->createUserWithRole('physician');
+        $physician = $this->makePhysicianProfile($physicianUser);
+
+        $appointment = Appointment::create([
+            'patient_id' => $patient->id,
+            'physician_id' => $physician->id,
+            'appointment_date' => now()->toDateString(),
+            'start_time' => '09:00:00',
+            'end_time' => '09:15:00',
+            'queue_number' => 1,
+            'status' => Appointment::STATUS_CONFIRMED,
+            'source' => 'online',
+        ]);
+
+        $this->actingAs($physicianUser)
+            ->get(route('physician.patients.show', $patient))
+            ->assertOk()
+            ->assertSee('Patient-reported food / drug allergy')
+            ->assertSee('Penicillin and shrimp');
+
+        $this->actingAs($physicianUser)
+            ->get(route('physician.consultation', $appointment))
+            ->assertOk()
+            ->assertSee('Patient-reported food / drug allergy')
+            ->assertSee('Penicillin and shrimp');
+    }
+
+    public function test_patient_registration_populates_structured_name_fields(): void
+    {
+        Role::findOrCreate('patient', 'web');
+
+        $this->post(route('register'), [
+            'name' => 'Maria Clara Santos',
+            'email' => 'maria.clara@clinicsync.test',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'date_of_birth' => '2001-05-10',
+            'sex' => 'female',
+        ])->assertRedirect(route('patient.dashboard'));
+
+        $patient = Patient::firstOrFail();
+
+        $this->assertSame('Maria', $patient->first_name);
+        $this->assertSame('Clara', $patient->middle_name);
+        $this->assertSame('Santos', $patient->last_name);
+    }
+
+    public function test_patient_printable_records_include_basic_info_and_health_history_intake(): void
+    {
+        $patientUser = $this->createUserWithRole('patient');
+        $this->makePatientProfile($patientUser, [
+            'campus' => 'CPSC Main Campus (Balbagon, Mambajao)',
+            'department' => 'IEIT - B.S. in Information Technology (BSIT)',
+            'medical_history_intake' => ['conditions' => ['asthma'], 'others' => null],
+            'family_history_intake' => ['conditions' => ['diabetes'], 'others' => null],
+            'personal_social_history' => [
+                'immunizations' => ['enabled' => true, 'details' => 'Flu shot 2026'],
+            ],
+        ]);
+
+        $this->actingAs($patientUser)
+            ->get(route('patient.records'))
+            ->assertOk()
+            ->assertSee('CPSC Main Campus (Balbagon, Mambajao)')
+            ->assertSee('IEIT - B.S. in Information Technology (BSIT)')
+            ->assertSee('Asthma')
+            ->assertSee('Diabetes')
+            ->assertSee('Flu shot 2026');
     }
 }
