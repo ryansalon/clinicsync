@@ -49,8 +49,18 @@ class AppointmentController extends Controller
     /**
      * Show the booking form with live physician availability.
      */
-    public function create(Request $request): View
+    public function create(Request $request): View|RedirectResponse
     {
+        $patient = $request->user()->patient;
+
+        abort_if($patient === null, 404);
+
+        if ($patient->requiresProfileCompletionBeforeBooking()) {
+            return redirect()
+                ->route('patient.profile')
+                ->with('warning', 'Please complete all required profile information and health history before booking your first appointment.');
+        }
+
         $physicians = Physician::cachedRoster();
 
         $requestedDate = $request->query('date');
@@ -59,6 +69,7 @@ class AppointmentController extends Controller
             : null;
 
         return view('patient.appointments.create', [
+            'patient' => $patient,
             'physicians' => $physicians,
             'selectedPhysician' => Physician::find($request->query('physician_id')),
             'selectedDate' => $selectedDate,
@@ -75,6 +86,12 @@ class AppointmentController extends Controller
         $patient = $user->patient;
 
         abort_if($patient === null, 404);
+
+        if ($patient->requiresProfileCompletionBeforeBooking()) {
+            return redirect()
+                ->route('patient.profile')
+                ->with('warning', 'Please complete all required profile information and health history before booking your first appointment.');
+        }
 
         $appointment = $this->appointments->book(
             $patient,
