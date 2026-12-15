@@ -192,6 +192,191 @@ class PhysicianAvailability
     }
 
     /**
+     * Summarize a physician's live schedule state right now on today's date.
+     *
+     * @return array{
+     *     state: string,
+     *     is_active_now: bool,
+     *     hours_label: string|null,
+     *     opens_at: string|null,
+     *     closes_at: string|null,
+     *     next_window_label: string|null,
+     * }
+     */
+    public function liveStatusForPhysician(Physician $physician, ?Carbon $at = null): array
+    {
+        $now = ($at ?? now())->copy();
+        $today = $now->toDateString();
+        $currentTime = $now->format('H:i:s');
+
+        $physician->loadMissing('schedules');
+        $todaySchedules = $this->schedulesOn($physician, $today);
+
+        if ($todaySchedules->isEmpty()) {
+            return [
+                'state' => 'closed_day',
+                'is_active_now' => false,
+                'hours_label' => null,
+                'opens_at' => null,
+                'closes_at' => null,
+                'next_window_label' => $this->nextScheduledWindowLabel(collect([$physician]), $now->copy()->addDay()),
+            ];
+        }
+
+        $firstStart = (string) $todaySchedules->min('start_time');
+        $lastEnd = (string) $todaySchedules->max('end_time');
+        $hoursLabel = Carbon::parse($firstStart)->isoFormat('h:mm A').' – '.Carbon::parse($lastEnd)->isoFormat('h:mm A');
+
+        $activeNow = $todaySchedules->contains(
+            fn (PhysicianSchedule $schedule): bool => $schedule->start_time <= $currentTime && $currentTime < $schedule->end_time,
+        );
+
+        if ($activeNow) {
+            return [
+                'state' => 'open',
+                'is_active_now' => true,
+                'hours_label' => $hoursLabel,
+                'opens_at' => Carbon::parse($firstStart)->isoFormat('h:mm A'),
+                'closes_at' => Carbon::parse($lastEnd)->isoFormat('h:mm A'),
+                'next_window_label' => null,
+            ];
+        }
+
+        $nextToday = $todaySchedules->first(
+            fn (PhysicianSchedule $schedule): bool => $schedule->start_time > $currentTime,
+        );
+
+        if ($nextToday !== null) {
+            $nextStartLabel = Carbon::parse($nextToday->start_time)->isoFormat('h:mm A');
+
+            return [
+                'state' => 'before_hours',
+                'is_active_now' => false,
+                'hours_label' => $hoursLabel,
+                'opens_at' => $nextStartLabel,
+                'closes_at' => Carbon::parse($lastEnd)->isoFormat('h:mm A'),
+                'next_window_label' => $currentTime < $firstStart
+                    ? 'Today at '.$nextStartLabel
+                    : 'Resumes today at '.$nextStartLabel,
+            ];
+        }
+
+        return [
+            'state' => 'after_hours',
+            'is_active_now' => false,
+            'hours_label' => $hoursLabel,
+            'opens_at' => Carbon::parse($firstStart)->isoFormat('h:mm A'),
+            'closes_at' => Carbon::parse($lastEnd)->isoFormat('h:mm A'),
+            'next_window_label' => $this->nextScheduledWindowLabel(collect([$physician]), $now->copy()->addDay()),
+        ];
+    }
+
+    /**
+     * Summarize the overall clinic schedule state across all physicians right now.
+     *
+     * @param  Collection<int, Physician>  $physicians
+     * @return array{
+     *     state: string,
+     *     is_active_now: bool,
+     *     hours_label: string|null,
+     *     next_window_label: string|null,
+     * }
+     */
+    public function liveStatusForClinic(Collection $physicians, ?Carbon $at = null): array
+    {
+        $now = ($at ?? now())->copy();
+        $today = $now->toDateString();
+        $currentTime = $now->format('H:i:s');
+
+        $physicians->loadMissing('schedules');
+
+        $todayWindows = $physicians
+            ->flatMap(fn (Physician $physician): Collection => $this->schedulesOn($physician, $today))
+            ->sortBy('start_time')
+            ->values();
+
+        if ($todayWindows->isEmpty()) {
+            return [
+                'state' => 'closed_day',
+                'is_active_now' => false,
+                'hours_label' => null,
+                'next_window_label' => $this->nextScheduledWindowLabel($physicians, $now->copy()->addDay()),
+            ];
+        }
+
+        $firstStart = (string) $todayWindows->min('start_time');
+        $lastEnd = (string) $todayWindows->max('end_time');
+        $hoursLabel = Carbon::parse($firstStart)->isoFormat('h:mm A').' – '.Carbon::parse($lastEnd)->isoFormat('h:mm A');
+
+        $activeNow = $todayWindows->contains(
+            fn (PhysicianSchedule $schedule): bool => $schedule->start_time <= $currentTime && $currentTime < $schedule->end_time,
+        );
+
+        if ($activeNow) {
+            return [
+                'state' => 'open',
+                'is_active_now' => true,
+                'hours_label' => $hoursLabel,
+                'next_window_label' => null,
+            ];
+        }
+
+        $nextToday = $todayWindows->first(
+            fn (PhysicianSchedule $schedule): bool => $schedule->start_time > $currentTime,
+        );
+
+        if ($nextToday !== null) {
+            $nextStartLabel = Carbon::parse($nextToday->start_time)->isoFormat('h:mm A');
+
+            return [
+                'state' => 'before_hours',
+                'is_active_now' => false,
+                'hours_label' => $hoursLabel,
+                'next_window_label' => $currentTime < $firstStart
+                    ? 'Today at '.$nextStartLabel
+                    : 'Resumes today at '.$nextStartLabel,
+            ];
+        }
+
+        return [
+            'state' => 'after_hours',
+            'is_active_now' => false,
+            'hours_label' => $hoursLabel,
+            'next_window_label' => $this->nextScheduledWindowLabel($physicians, $now->copy()->addDay()),
+        ];
+    }
+
+    /**
+     * Find the next scheduled date and hours label within the coming 14 days.
+     *
+     * @param  Collection<int, Physician>  $physicians
+     */
+    private function nextScheduledWindowLabel(Collection $physicians, Carbon $fromDay): ?string
+    {
+        for ($offset = 0; $offset < 14; $offset++) {
+            $day = $fromDay->copy()->addDays($offset);
+            $dateString = $day->toDateString();
+
+            $windows = $physicians
+                ->flatMap(fn (Physician $physician): Collection => $this->schedulesOn($physician, $dateString))
+                ->sortBy('start_time')
+                ->values();
+
+            if ($windows->isEmpty()) {
+                continue;
+            }
+
+            $start = Carbon::parse((string) $windows->min('start_time'))->isoFormat('h:mm A');
+            $end = Carbon::parse((string) $windows->max('end_time'))->isoFormat('h:mm A');
+            $dayLabel = $day->isTomorrow() ? 'Tomorrow' : $day->isoFormat('dddd, MMM D');
+
+            return "{$dayLabel} · {$start} – {$end}";
+        }
+
+        return null;
+    }
+
+    /**
      * The physician's active schedule windows that apply on the given date.
      *
      * @return Collection<int, PhysicianSchedule>
@@ -292,7 +477,7 @@ class PhysicianAvailability
     {
         $entries = [];
         $anyAvailable = false;
-        $anyScheduled = false;
+        $anyFull = false;
 
         foreach ($physicians as $physician) {
             $schedules = $this->schedulesOn($physician, $date);
@@ -303,12 +488,11 @@ class PhysicianAvailability
                 continue;
             }
 
-            $anyScheduled = true;
-
             $dayBooked = $booked->get($physician->id.'|'.$date, collect());
             $remaining = $this->capacityRemaining($physician, $dayBooked->count());
 
             if ($remaining <= 0) {
+                $anyFull = true;
                 $entries[] = ['id' => $physician->id, 'state' => 'full', 'remaining' => 0];
 
                 continue;
@@ -325,7 +509,15 @@ class PhysicianAvailability
             $free = (int) collect($slots)->where('available', true)->count();
 
             if ($free === 0) {
-                $entries[] = ['id' => $physician->id, 'state' => 'full', 'remaining' => 0];
+                if (! $isToday) {
+                    $anyFull = true;
+                }
+
+                $entries[] = [
+                    'id' => $physician->id,
+                    'state' => $isToday ? 'unavailable' : 'full',
+                    'remaining' => 0,
+                ];
 
                 continue;
             }
@@ -339,7 +531,7 @@ class PhysicianAvailability
         }
 
         return [
-            'state' => $anyAvailable ? 'available' : ($anyScheduled ? 'full' : 'none'),
+            'state' => $anyAvailable ? 'available' : ($anyFull ? 'full' : 'none'),
             'physicians' => $entries,
         ];
     }
