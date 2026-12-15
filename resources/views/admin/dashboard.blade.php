@@ -42,7 +42,7 @@
                     <p class="text-2xl font-bold tracking-tight text-warn cs-num">{{ $todayWaiting }}</p>
                     <p class="mt-0.5 text-xs text-meta">Awaiting call or triage</p>
                 </div>
-                <span class="text-xs font-semibold text-brand opacity-0 transition group-hover:opacity-100">Queue &rarr;</span>
+                <span class="text-xs font-semibold text-brand opacity-75 transition group-hover:opacity-100 group-focus-visible:opacity-100">Queue &rarr;</span>
             </div>
         </a>
         <div class="ledger-cell">
@@ -79,7 +79,7 @@
                     <h2 class="text-sm font-semibold tracking-tight text-bright">7-day appointment volume</h2>
                     <p class="mt-0.5 text-xs text-meta">Total bookings, completed consultations and no-shows per day.</p>
                 </div>
-                <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] font-medium text-meta">
+                <div class="flex flex-wrap items-center gap-3 font-mono text-xs font-medium text-meta">
                     <span class="inline-flex items-center gap-1.5">
                         <span class="h-2 w-2 rounded-full bg-brand" aria-hidden="true"></span>
                         Done
