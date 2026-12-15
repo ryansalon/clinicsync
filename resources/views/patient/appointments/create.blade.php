@@ -3,7 +3,11 @@
 @section('title', 'Book an appointment')
 
 @section('content')
-    <x-page-header title="Book an appointment" description="Select an available clinic date to reveal open time slots · Mon–Sat, 08:00–17:00." />
+    <x-page-header title="Book an appointment" description="Select an available clinic date to reveal open time slots · Mon–Sat, 8:00 AM – 5:00 PM.">
+        <x-slot:actions>
+            <x-patient-visit-badge :patient="$patient" />
+        </x-slot:actions>
+    </x-page-header>
 
     <div class="mx-auto max-w-3xl">
         {{-- Step 1 — availability calendar --}}
