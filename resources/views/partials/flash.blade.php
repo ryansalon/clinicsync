@@ -6,6 +6,14 @@
     </div>
 @endif
 
+@if (session('warning'))
+    <div class="animate-fade-in mb-4" data-flash>
+        <x-alert type="warning" :dismiss="true">
+            {{ session('warning') }}
+        </x-alert>
+    </div>
+@endif
+
 @if ($errors->any())
     <div class="animate-fade-in mb-4" data-flash>
         <x-alert type="error" title="Please review the following:">
