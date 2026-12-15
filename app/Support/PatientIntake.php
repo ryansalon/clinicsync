@@ -250,4 +250,22 @@ class PatientIntake
             || self::selectedLabels($family, self::FAMILY_CONDITIONS) !== []
             || self::activePersonalSocial($personalSocial) !== [];
     }
+
+    /**
+     * Return patient-reported food/drug allergy text when switched on in personal/social intake.
+     *
+     * @param  array<string, mixed>|null  $personalSocial
+     */
+    public static function reportedAllergy(?array $personalSocial): ?string
+    {
+        $entry = $personalSocial['allergies'] ?? null;
+
+        if (! is_array($entry) || empty($entry['enabled'])) {
+            return null;
+        }
+
+        $details = trim((string) ($entry['details'] ?? ''));
+
+        return $details !== '' ? $details : 'Patient reported food or drug allergies — confirm details during consultation.';
+    }
 }
