@@ -10,6 +10,7 @@ use App\Notifications\AppointmentConfirmedNotification;
 use App\Notifications\AppointmentNotification;
 use App\Notifications\AppointmentRescheduledNotification;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -223,5 +224,62 @@ class AppointmentService
             $appointment->load(['patient.user', 'physician.user']);
             $appointment->patient?->user?->notify($notification);
         });
+    }
+
+    /**
+     * Summarize active upcoming appointments grouped by month for staff and physician planning.
+     *
+     * @return Collection<int, array{month_key: string, month_label: string, count: int, first_date: string, next_date_label: string, dates: array<int, array{date: string, label: string, count: int}>}>
+     */
+    public function upcomingByMonth(?int $physicianId = null): Collection
+    {
+        $today = now()->toDateString();
+        $currentTime = now()->format('H:i:s');
+
+        $appointments = Appointment::query()
+            ->active()
+            ->where(function ($query) use ($today, $currentTime) {
+                $query->whereDate('appointment_date', '>', $today)
+                    ->orWhere(function ($sameDay) use ($today, $currentTime) {
+                        $sameDay->whereDate('appointment_date', $today)
+                            ->where('end_time', '>', $currentTime);
+                    });
+            })
+            ->when($physicianId !== null, fn ($query) => $query->forPhysician($physicianId))
+            ->orderBy('appointment_date')
+            ->orderBy('start_time')
+            ->get(['appointment_date']);
+
+        return $appointments
+            ->groupBy(fn (Appointment $appointment): string => $appointment->appointment_date->format('Y-m'))
+            ->map(function (Collection $group, string $monthKey): array {
+                /** @var Appointment $first */
+                $first = $group->first();
+
+                $dates = $group
+                    ->groupBy(fn (Appointment $item): string => $item->appointment_date->toDateString())
+                    ->map(function (Collection $dayGroup, string $dayString): array {
+                        /** @var Appointment $dayFirst */
+                        $dayFirst = $dayGroup->first();
+
+                        return [
+                            'date' => $dayString,
+                            'label' => $dayFirst->appointment_date->isoFormat('MMM D'),
+                            'count' => $dayGroup->count(),
+                        ];
+                    })
+                    ->values()
+                    ->all();
+
+                return [
+                    'month_key' => $monthKey,
+                    'month_label' => $first->appointment_date->isoFormat('MMMM YYYY'),
+                    'count' => $group->count(),
+                    'first_date' => $first->appointment_date->toDateString(),
+                    'next_date_label' => $first->appointment_date->isoFormat('ddd, MMM D'),
+                    'dates' => $dates,
+                ];
+            })
+            ->values();
     }
 }
