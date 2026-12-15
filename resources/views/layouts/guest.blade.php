@@ -42,7 +42,7 @@
                          class="h-14 w-14 shrink-0 object-contain xl:h-16 xl:w-16"
                          decoding="async">
                 </div>
-                <p class="mt-3 font-mono text-[11px] font-semibold tracking-[0.12em] text-brand uppercase">
+                <p class="mt-3 font-mono text-xs font-semibold tracking-[0.12em] text-brand uppercase">
                     Outpatient Clinic Management
                 </p>
             </div>
@@ -80,7 +80,7 @@
                         <x-icon name="clock" class="h-4 w-4" />
                     </span>
                     <div>
-                        <dt class="text-sm font-semibold text-bright">Clinic hours: Mon–Sat, 08:00–17:00</dt>
+                        <dt class="text-sm font-semibold text-bright">Clinic hours: Mon–Sat, 8:00 AM – 5:00 PM</dt>
                         <dd class="mt-0.5 text-xs leading-relaxed text-meta">Online booking opens per physician schedule; walk-ins accommodated daily.</dd>
                     </div>
                 </div>
@@ -92,8 +92,8 @@
                 <span class="font-semibold text-bright">Camiguin Polytechnic State College</span>
                 <span class="text-meta"> · Outpatient Clinic · © {{ now()->year }}</span>
             </p>
-            <span class="cs-num inline-flex items-center rounded-md border border-hairline-2 bg-surface px-2.5 py-1 font-mono text-[11px] font-medium text-brand">
-                Mon–Sat · 08:00–17:00
+            <span class="cs-num inline-flex items-center rounded-md border border-hairline-2 bg-surface px-2.5 py-1 font-mono text-xs font-medium text-brand">
+                Mon–Sat · 8:00 AM – 5:00 PM
             </span>
         </div>
     </aside>
@@ -115,11 +115,11 @@
                          class="h-12 w-12 shrink-0 object-contain"
                          decoding="async">
                 </div>
-                <p class="mt-2.5 font-mono text-[11px] font-semibold tracking-[0.1em] text-brand uppercase">
+                <p class="mt-2.5 font-mono text-xs font-semibold tracking-[0.1em] text-brand uppercase">
                     Outpatient Clinic Management
                 </p>
-                <span class="cs-num mt-1.5 inline-flex items-center rounded-full border border-hairline bg-surface px-3 py-0.5 font-mono text-[11px] font-medium text-meta">
-                    Mon–Sat · 08:00–17:00
+                <span class="cs-num mt-1.5 inline-flex items-center rounded-full border border-hairline bg-surface px-3 py-0.5 font-mono text-xs font-medium text-meta">
+                    Mon–Sat · 8:00 AM – 5:00 PM
                 </span>
             </div>
 
