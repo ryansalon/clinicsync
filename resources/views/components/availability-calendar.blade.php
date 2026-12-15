@@ -30,7 +30,7 @@
 
     <div class="grid grid-cols-7 gap-1">
         @foreach (['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as $weekdayLabel)
-            <span class="text-center font-mono text-[10px] font-semibold tracking-wider text-meta uppercase">{{ $weekdayLabel }}</span>
+            <span class="text-center font-mono text-xs font-semibold tracking-wide text-read uppercase">{{ $weekdayLabel }}</span>
         @endforeach
     </div>
 
