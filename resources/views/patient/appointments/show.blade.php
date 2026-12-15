@@ -157,7 +157,7 @@
             @if ($isActiveUpcoming)
                 <x-alert type="info" title="Queue & check-in instructions">
                     Arrive <strong class="font-semibold">15 minutes before your slot</strong> and watch for queue number
-                    <strong class="cs-num font-mono font-semibold">#{{ $appointment->queue_number }}</strong>. Clinic hours: Mon–Sat, 08:00–17:00.
+                    <strong class="cs-num font-mono font-semibold">#{{ $appointment->queue_number }}</strong>. Clinic hours: Mon–Sat, 8:00 AM – 5:00 PM.
                 </x-alert>
             @endif
 
