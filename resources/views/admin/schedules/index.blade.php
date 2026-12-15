@@ -15,9 +15,9 @@
 @endphp
 
 @section('content')
-    <x-page-header title="Physician schedules" description="Recurring weekly clinic hours for every outpatient physician · Mon–Sat, 08:00–17:00.">
+    <x-page-header title="Physician schedules" description="Recurring weekly clinic hours for every outpatient physician · Mon–Sat, 8:00 AM – 5:00 PM.">
         <x-slot:actions>
-            <button type="button" class="btn btn-primary w-full lg:w-auto" data-dialog-open="create-schedule-dialog">
+            <button type="button" class="btn btn-primary w-full sm:w-auto" data-dialog-open="create-schedule-dialog">
                 <x-icon name="plus" class="h-4 w-4" />
                 Add schedule
             </button>
@@ -174,7 +174,7 @@
                             <p class="mt-0.5 text-xs text-meta">{{ $items->first()->physician->specialization }}</p>
                         </div>
                     </div>
-                    <span class="chip cs-num font-mono text-[11px]">
+                    <span class="chip cs-num font-mono text-xs">
                         <x-icon name="calendar" class="h-3.5 w-3.5 text-brand" />
                         {{ $items->count() }} {{ \Illuminate\Support\Str::plural('window', $items->count()) }}
                     </span>
