@@ -8,6 +8,37 @@ use Illuminate\Http\Request;
 class NotificationController extends Controller
 {
     /**
+     * Mark a notification as read and redirect the user to its target screen.
+     */
+    public function open(Request $request, string $notification): RedirectResponse
+    {
+        $user = $request->user();
+        $record = $user->notifications()->findOrFail($notification);
+
+        if ($record->read_at === null) {
+            $record->markAsRead();
+        }
+
+        $appointmentId = $record->data['appointment_id'] ?? null;
+
+        if ($user->hasRole('patient')) {
+            return $appointmentId !== null
+                ? redirect()->route('patient.appointments.show', $appointmentId)
+                : redirect()->route('patient.appointments.index');
+        }
+
+        if ($user->hasAnyRole(['administrator', 'receptionist'])) {
+            return redirect()->route('admin.queue.index');
+        }
+
+        if ($user->hasRole('physician')) {
+            return redirect()->route('physician.dashboard');
+        }
+
+        return redirect('/');
+    }
+
+    /**
      * Mark one of the signed-in user's notifications as read.
      */
     public function read(Request $request, string $notification): RedirectResponse
