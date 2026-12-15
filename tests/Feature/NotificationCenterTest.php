@@ -202,6 +202,30 @@ class NotificationCenterTest extends TestCase
             ->assertSee('Appointment rescheduled');
     }
 
+    public function test_opening_a_notification_marks_it_read_and_redirects_to_target(): void
+    {
+        [, $patientUser, $appointment] = $this->queuedAppointment(Appointment::STATUS_CONFIRMED);
+        $intruder = $this->createUserWithRole('patient');
+        $this->makePatientProfile($intruder);
+
+        $patientUser->notify(new AppointmentConfirmedNotification($appointment));
+        $notification = $patientUser->fresh()->notifications()->firstOrFail();
+
+        $this->assertNull($notification->read_at);
+
+        $this->actingAs($intruder)
+            ->get(route('notifications.open', $notification))
+            ->assertNotFound();
+
+        $this->assertNull($notification->fresh()->read_at);
+
+        $this->actingAs($patientUser)
+            ->get(route('notifications.open', $notification))
+            ->assertRedirect(route('patient.appointments.show', $appointment));
+
+        $this->assertNotNull($notification->fresh()->read_at);
+    }
+
     private function openPhysician(): Physician
     {
         $physician = $this->makePhysicianProfile($this->createUserWithRole('physician'));
