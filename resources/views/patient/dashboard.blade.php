@@ -3,12 +3,13 @@
 @section('title', 'Patient dashboard')
 
 @section('content')
-    <x-page-header title="Patient dashboard" description="Upcoming clinic visits, live queue progress, and medical summary · Mon–Sat, 08:00–17:00.">
+    <x-page-header title="Patient dashboard" description="Upcoming clinic visits, live queue progress, and medical summary · Mon–Sat, 8:00 AM – 5:00 PM.">
         @if ($patient)
             <div class="mt-2.5 inline-flex max-w-full flex-wrap items-center gap-x-4 gap-y-1 rounded-md border border-hairline bg-surface px-3 py-1.5 text-xs">
                 <span class="cs-num font-mono font-semibold text-brand">
                     Record #{{ $patient->patient_number }}
                 </span>
+                <x-patient-visit-badge :patient="$patient" />
                 <span class="cs-num text-read">
                     <span class="text-meta">DOB:</span> {{ $patient->date_of_birth?->isoFormat('MMM D, YYYY') ?? '—' }}
                 </span>
@@ -27,14 +28,6 @@
                     <x-icon name="plus" class="h-4 w-4" />
                     Book an appointment
                 </a>
-                <a class="btn btn-secondary" href="{{ route('patient.appointments.index') }}">
-                    <x-icon name="calendar" class="h-4 w-4" />
-                    My appointments
-                </a>
-                <a class="btn btn-ghost" href="{{ route('patient.records') }}">
-                    <x-icon name="document" class="h-4 w-4" />
-                    Medical records
-                </a>
             @endif
         </x-slot:actions>
     </x-page-header>
@@ -48,8 +41,12 @@
         @if ($needsProfileCompletion)
             <x-alert type="warning" class="mb-5" title="Profile details incomplete">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                    <span>Add your blood type and emergency contact details for safer outpatient triage.</span>
-                    <a href="{{ route('patient.profile') }}" class="btn btn-secondary btn-sm">Update profile</a>
+                    @if ($requiresProfileBeforeBooking)
+                        <span>Complete your profile information before booking your first appointment ({{ count($missingProfileFields) }} {{ \Illuminate\Support\Str::plural('item', count($missingProfileFields)) }} remaining).</span>
+                    @else
+                        <span>Add your remaining profile and emergency contact details for safer outpatient triage.</span>
+                    @endif
+                    <a href="{{ route('patient.profile') }}" class="btn {{ $requiresProfileBeforeBooking ? 'btn-primary' : 'btn-secondary' }} btn-sm">Update profile</a>
                 </div>
             </x-alert>
         @endif
@@ -62,7 +59,7 @@
                         <li class="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
                             <span>
                                 <strong class="font-semibold">{{ $allergy->allergen }}</strong>
-                                <span class="text-xs opacity-90"> — {{ $allergy->reaction ?: 'Reaction not specified' }}</span>
+                                <span class="text-xs"> — {{ $allergy->reaction ?: 'Reaction not specified' }}</span>
                             </span>
                             <span class="badge badge-{{ $allergy->severity }}">
                                 {{ \Illuminate\Support\Str::headline($allergy->severity) }}
@@ -87,7 +84,7 @@
                         <p class="cs-num text-2xl font-bold text-bright">{{ $appointmentCount }}</p>
                         <p class="mt-0.5 text-xs text-meta">Upcoming &amp; past visits</p>
                     </div>
-                    <span class="text-xs font-semibold text-brand opacity-0 transition group-hover:opacity-100">View &rarr;</span>
+                    <span class="text-xs font-semibold text-brand opacity-75 transition group-hover:opacity-100 group-focus-visible:opacity-100">View &rarr;</span>
                 </div>
             </a>
             <a href="{{ route('patient.records') }}" class="ledger-cell group hover:bg-canvas">
@@ -102,7 +99,7 @@
                         <p class="cs-num text-2xl font-bold text-bright">{{ $encounterCount }}</p>
                         <p class="mt-0.5 text-xs text-meta">Physician summaries</p>
                     </div>
-                    <span class="text-xs font-semibold text-brand opacity-0 transition group-hover:opacity-100">Records &rarr;</span>
+                    <span class="text-xs font-semibold text-brand opacity-75 transition group-hover:opacity-100 group-focus-visible:opacity-100">Records &rarr;</span>
                 </div>
             </a>
             <a href="{{ route('patient.records') }}#prescriptions" class="ledger-cell group hover:bg-canvas">
@@ -117,7 +114,7 @@
                         <p class="cs-num text-2xl font-bold text-bright">{{ $prescriptionCount }}</p>
                         <p class="mt-0.5 text-xs text-meta">Issued medications</p>
                     </div>
-                    <span class="text-xs font-semibold text-brand opacity-0 transition group-hover:opacity-100">History &rarr;</span>
+                    <span class="text-xs font-semibold text-brand opacity-75 transition group-hover:opacity-100 group-focus-visible:opacity-100">History &rarr;</span>
                 </div>
             </a>
             <div class="ledger-cell">
@@ -176,7 +173,7 @@
                             </article>
                         @empty
                             <div class="p-6">
-                                <x-empty icon="calendar" title="No upcoming appointments."
+                                <x-empty icon="calendar" title="No upcoming appointments"
                                          description="Booked clinic visits and queue numbers appear here.">
                                     <x-slot:action>
                                         <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}">
@@ -245,7 +242,7 @@
                             </table>
                         @else
                             <div class="p-8">
-                                <x-empty icon="calendar" title="No upcoming appointments."
+                                <x-empty icon="calendar" title="No upcoming appointments"
                                          description="Booked clinic visits and queue numbers appear here.">
                                     <x-slot:action>
                                         <a class="btn btn-primary" href="{{ route('patient.appointments.create') }}">
@@ -293,7 +290,7 @@
                                 </a>
                             </div>
                         @else
-                            <x-empty icon="clipboard" title="No consultations yet."
+                            <x-empty icon="clipboard" title="No consultations yet"
                                      description="Your consultation history appears here after your first visit." />
                         @endif
                     </div>
@@ -313,7 +310,7 @@
                                             <p class="text-sm font-semibold text-bright">{{ $rx->medication_name }}</p>
                                             <span class="cs-num font-mono text-xs text-meta">{{ $rx->strength }}</span>
                                         </div>
-                                        <p class="mt-0.5 text-xs text-meta">{{ $rx->instructions ?: 'Follow physician directions.' }}</p>
+                                        <p class="mt-0.5 text-sm text-read">{{ $rx->instructions ?: 'Follow physician directions.' }}</p>
                                         <p class="cs-num mt-1 text-xs text-meta">
                                             {{ $rx->issued_at?->isoFormat('MMM D, YYYY') ?? '—' }}
                                             · Dr. {{ $rx->physician?->user?->name ?? '—' }}
@@ -323,7 +320,7 @@
                             </ul>
                         @else
                             <div class="px-5 py-2">
-                                <x-empty icon="document" title="No prescriptions issued yet."
+                                <x-empty icon="document" title="No prescriptions issued yet"
                                          description="Medications prescribed during consultations appear here." />
                             </div>
                         @endif
@@ -336,7 +333,7 @@
         <details class="card mt-6 group">
             <summary class="card-header flex cursor-pointer list-none flex-wrap items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-sm font-semibold tracking-tight text-bright">Check physician availability calendar</h2>
+                    <h2 class="text-base font-semibold tracking-[-0.015em] text-bright">Check physician availability calendar</h2>
                     <p class="mt-0.5 text-xs text-meta">Preview open clinic dates and book directly with an attending physician.</p>
                 </div>
                 <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-brand">
