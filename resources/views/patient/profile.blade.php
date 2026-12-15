@@ -18,7 +18,16 @@
             'last_school_attended', 'last_school_address', 'blood_type', 'address',
             'emergency_contact_name', 'emergency_contact_phone', 'emergency_contact_relationship', 'photo',
         ];
-        $basicInfoEditing = $errors->hasAny($basicInfoErrorKeys);
+        $requiresProfileCompletion = $patient->requiresProfileCompletionBeforeBooking();
+        $missingProfileFields = $patient->missingProfileFields();
+        $basicInfoComplete = $patient->hasCompletedBasicInfo();
+        $healthHistoryComplete = $patient->hasCompletedHealthHistory();
+
+        $basicInfoEditing = $errors->hasAny($basicInfoErrorKeys) || ($requiresProfileCompletion && ! $basicInfoComplete);
+
+        $healthHistoryEditing = $errors->hasAny(['medical_conditions', 'medical_conditions.*', 'medical_others', 'family_conditions', 'family_conditions.*', 'family_others'])
+            || collect($errors->keys())->contains(fn (string $key): bool => str_starts_with($key, 'personal_social.'))
+            || ($requiresProfileCompletion && $basicInfoComplete && ! $healthHistoryComplete);
 
         $medicalSaved = $patient->medical_history_intake ?? [];
         $selectedMedical = old('medical_conditions', is_array($medicalSaved['conditions'] ?? null) ? $medicalSaved['conditions'] : []);
@@ -35,12 +44,42 @@
     <x-page-header title="Profile information"
                    description="Basic information, emergency contact, health history, and reference files shared with your attending physician.">
         <x-slot:actions>
+            @if (! $requiresProfileCompletion)
+                <a href="{{ route('patient.appointments.create') }}" class="btn btn-primary">
+                    <x-icon name="plus" class="h-4 w-4" />
+                    Book an appointment
+                </a>
+            @endif
             <a href="{{ route('profile.edit') }}" class="btn btn-secondary">
                 <x-icon name="lock" class="h-4 w-4" />
                 Account &amp; password
             </a>
         </x-slot:actions>
     </x-page-header>
+
+    @if ($requiresProfileCompletion)
+        <x-alert type="warning" class="mb-5" title="Complete your profile before booking your first appointment">
+            <p class="text-sm">
+                Complete Step 1 and Step 2 below in order so none of your edits are lost. Once saved, you can book appointments directly.
+            </p>
+            <ol class="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                <li class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 {{ $basicInfoComplete ? 'border-ok-border bg-ok-tint text-ok' : 'border-warn-border bg-surface text-bright' }}">
+                    <x-icon :name="$basicInfoComplete ? 'check-circle' : 'pencil'" class="h-3.5 w-3.5 shrink-0" />
+                    Step 1: Basic information {{ $basicInfoComplete ? '(Done)' : '(Open below)' }}
+                </li>
+                <li class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 {{ $healthHistoryComplete ? 'border-ok-border bg-ok-tint text-ok' : ($basicInfoComplete ? 'border-warn-border bg-surface text-bright' : 'border-hairline bg-surface-subtle text-meta') }}">
+                    <x-icon :name="$healthHistoryComplete ? 'check-circle' : 'clipboard'" class="h-3.5 w-3.5 shrink-0" />
+                    Step 2: Health history {{ $healthHistoryComplete ? '(Done)' : ($basicInfoComplete ? '(Open below)' : '(Next)') }}
+                </li>
+            </ol>
+            @if ($missingProfileFields !== [])
+                <p class="mt-2 text-xs text-read">
+                    <span class="font-semibold">Still needed ({{ count($missingProfileFields) }}):</span>
+                    {{ implode(', ', $missingProfileFields) }}.
+                </p>
+            @endif
+        </x-alert>
+    @endif
 
     {{-- Sticky section index --}}
     <nav aria-label="Profile sections"
@@ -79,6 +118,7 @@
             <div class="flex flex-wrap items-center gap-3">
                 <x-card-title>Basic information</x-card-title>
                 <span class="cs-num font-mono text-xs font-semibold text-brand">Record #{{ $patient->patient_number }}</span>
+                <x-patient-visit-badge :patient="$patient" />
             </div>
 
             <div class="flex items-center gap-2">
@@ -96,15 +136,18 @@
             </div>
         </div>
 
-        <div class="card-body space-y-5">
-            {{-- Row 1: First name, Middle name, Last name --}}
+        <div class="card-body space-y-6">
+            <fieldset class="space-y-4">
+                <legend class="section-title">Identity &amp; contact</legend>
+
+                {{-- Row 1: First name, Middle name, Last name --}}
             <div class="grid gap-4 sm:grid-cols-3">
                 <div>
                     <label for="first_name" class="label">First name <span class="text-danger">*</span></label>
                     <input id="first_name" type="text" name="first_name" value="{{ $firstName }}" required
                            data-editable-field @disabled(! $basicInfoEditing)
                            autocomplete="given-name"
-                           class="input disabled:bg-canvas/70 disabled:text-read @error('first_name') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('first_name') input-invalid @enderror"
                            placeholder="First name">
                     @error('first_name')
                         <p class="field-error">{{ $message }}</p>
@@ -116,7 +159,7 @@
                     <input id="middle_name" type="text" name="middle_name" value="{{ $middleName }}"
                            data-editable-field @disabled(! $basicInfoEditing)
                            autocomplete="additional-name"
-                           class="input disabled:bg-canvas/70 disabled:text-read @error('middle_name') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('middle_name') input-invalid @enderror"
                            placeholder="Middle name">
                     @error('middle_name')
                         <p class="field-error">{{ $message }}</p>
@@ -128,7 +171,7 @@
                     <input id="last_name" type="text" name="last_name" value="{{ $lastName }}" required
                            data-editable-field @disabled(! $basicInfoEditing)
                            autocomplete="family-name"
-                           class="input disabled:bg-canvas/70 disabled:text-read @error('last_name') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('last_name') input-invalid @enderror"
                            placeholder="Last name">
                     @error('last_name')
                         <p class="field-error">{{ $message }}</p>
@@ -144,7 +187,7 @@
                            value="{{ old('date_of_birth', $patient->date_of_birth?->toDateString()) }}"
                            max="{{ now()->toDateString() }}"
                            data-editable-field @disabled(! $basicInfoEditing)
-                           class="input cs-num disabled:bg-canvas/70 disabled:text-read @error('date_of_birth') input-invalid @enderror">
+                           class="input cs-num disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('date_of_birth') input-invalid @enderror">
                     @error('date_of_birth')
                         <p class="field-error">{{ $message }}</p>
                     @enderror
@@ -153,7 +196,7 @@
                 <div>
                     <label for="sex" class="label">Gender <span class="text-danger">*</span></label>
                     <select id="sex" name="sex" data-editable-field @disabled(! $basicInfoEditing)
-                            class="input disabled:bg-canvas/70 disabled:text-read @error('sex') input-invalid @enderror">
+                            class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('sex') input-invalid @enderror">
                         <option value="">Select gender</option>
                         @foreach (['male' => 'Male', 'female' => 'Female', 'other' => 'Other'] as $sexVal => $sexLabel)
                             <option value="{{ $sexVal }}" @selected(old('sex', $patient->sex) === $sexVal)>
@@ -171,7 +214,7 @@
                     <input id="phone" type="tel" name="phone" value="{{ old('phone', $user->phone) }}"
                            inputmode="numeric" autocomplete="tel"
                            data-editable-field @disabled(! $basicInfoEditing)
-                           class="input cs-num disabled:bg-canvas/70 disabled:text-read @error('phone') input-invalid @enderror"
+                           class="input cs-num disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('phone') input-invalid @enderror"
                            placeholder="09XXXXXXXXX">
                     @error('phone')
                         <p class="field-error">{{ $message }}</p>
@@ -186,7 +229,7 @@
                     <input id="nationality" type="text" name="nationality"
                            value="{{ old('nationality', $patient->nationality) }}"
                            data-editable-field @disabled(! $basicInfoEditing)
-                           class="input disabled:bg-canvas/70 disabled:text-read @error('nationality') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('nationality') input-invalid @enderror"
                            placeholder="e.g. Filipino">
                     @error('nationality')
                         <p class="field-error">{{ $message }}</p>
@@ -196,7 +239,7 @@
                 <div>
                     <label for="civil_status" class="label">Civil Status <span class="text-danger">*</span></label>
                     <select id="civil_status" name="civil_status" data-editable-field @disabled(! $basicInfoEditing)
-                            class="input disabled:bg-canvas/70 disabled:text-read @error('civil_status') input-invalid @enderror">
+                            class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('civil_status') input-invalid @enderror">
                         <option value="">Select civil status</option>
                         @foreach (['single' => 'Single', 'married' => 'Married', 'widowed' => 'Widowed', 'separated' => 'Separated'] as $statusVal => $statusText)
                             <option value="{{ $statusVal }}" @selected(old('civil_status', $patient->civil_status) === $statusVal)>
@@ -214,7 +257,7 @@
                     <input id="religion" type="text" name="religion"
                            value="{{ old('religion', $patient->religion) }}"
                            data-editable-field @disabled(! $basicInfoEditing)
-                           class="input disabled:bg-canvas/70 disabled:text-read @error('religion') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('religion') input-invalid @enderror"
                            placeholder="e.g. Roman Catholic">
                     @error('religion')
                         <p class="field-error">{{ $message }}</p>
@@ -227,7 +270,7 @@
                 <div>
                     <label for="person_type" class="label">Person Type <span class="text-danger">*</span></label>
                     <select id="person_type" name="person_type" data-editable-field @disabled(! $basicInfoEditing)
-                            class="input disabled:bg-canvas/70 disabled:text-read @error('person_type') input-invalid @enderror">
+                            class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('person_type') input-invalid @enderror">
                         <option value="">Select person type</option>
                         @foreach (\App\Support\PatientIntake::PERSON_TYPES as $typeVal => $typeLabel)
                             <option value="{{ $typeVal }}" @selected(old('person_type', $patient->person_type) === $typeVal)>
@@ -245,7 +288,7 @@
                     <input id="designation_year_level" type="text" name="designation_year_level"
                            value="{{ old('designation_year_level', $patient->designation_year_level) }}"
                            data-editable-field @disabled(! $basicInfoEditing)
-                           class="input disabled:bg-canvas/70 disabled:text-read @error('designation_year_level') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('designation_year_level') input-invalid @enderror"
                            placeholder="e.g. 4th Year, Instructor I">
                     @error('designation_year_level')
                         <p class="field-error">{{ $message }}</p>
@@ -253,11 +296,16 @@
                 </div>
 
                 <div>
-                    <label for="login_email" class="label">Email <span class="text-danger">*</span></label>
+                    <label for="login_email" class="label">Email</label>
                     <input id="login_email" type="email" value="{{ $user->email }}" disabled
-                           class="input bg-canvas/70 text-meta cursor-not-allowed">
+                           class="input border-hairline/75 bg-surface-subtle/80 text-meta cursor-not-allowed">
+                    <p class="helper">Managed under Account &amp; password.</p>
                 </div>
             </div>
+            </fieldset>
+
+            <fieldset class="space-y-4 border-t border-hairline pt-6">
+                <legend class="section-title">Campus &amp; background</legend>
 
             {{-- Row 5: Campus, Department --}}
             <div class="grid gap-4 sm:grid-cols-2">
@@ -266,7 +314,7 @@
                     <input id="campus" type="text" name="campus" list="cpsc-campuses"
                            value="{{ old('campus', $patient->campus) }}"
                            data-editable-field @disabled(! $basicInfoEditing)
-                           class="input disabled:bg-canvas/70 disabled:text-read @error('campus') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('campus') input-invalid @enderror"
                            placeholder="Select or enter campus">
                     <datalist id="cpsc-campuses">
                         @foreach (\App\Support\PatientIntake::CAMPUSES as $campusOption)
@@ -283,7 +331,7 @@
                     <input id="department" type="text" name="department" list="cpsc-departments"
                            value="{{ old('department', $patient->department) }}"
                            data-editable-field @disabled(! $basicInfoEditing)
-                           class="input disabled:bg-canvas/70 disabled:text-read @error('department') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('department') input-invalid @enderror"
                            placeholder="Select or enter department / program">
                     <datalist id="cpsc-departments">
                         @foreach (\App\Support\PatientIntake::DEPARTMENTS as $deptOption)
@@ -303,7 +351,7 @@
                     <input id="brothers_count" type="number" name="brothers_count" min="0" max="50"
                            value="{{ old('brothers_count', $patient->brothers_count) }}"
                            data-editable-field @disabled(! $basicInfoEditing)
-                           class="input cs-num disabled:bg-canvas/70 disabled:text-read @error('brothers_count') input-invalid @enderror"
+                           class="input cs-num disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('brothers_count') input-invalid @enderror"
                            placeholder="0">
                     @error('brothers_count')
                         <p class="field-error">{{ $message }}</p>
@@ -315,7 +363,7 @@
                     <input id="sisters_count" type="number" name="sisters_count" min="0" max="50"
                            value="{{ old('sisters_count', $patient->sisters_count) }}"
                            data-editable-field @disabled(! $basicInfoEditing)
-                           class="input cs-num disabled:bg-canvas/70 disabled:text-read @error('sisters_count') input-invalid @enderror"
+                           class="input cs-num disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('sisters_count') input-invalid @enderror"
                            placeholder="0">
                     @error('sisters_count')
                         <p class="field-error">{{ $message }}</p>
@@ -330,7 +378,7 @@
                     <input id="last_school_attended" type="text" name="last_school_attended"
                            value="{{ old('last_school_attended', $patient->last_school_attended) }}"
                            data-editable-field @disabled(! $basicInfoEditing)
-                           class="input disabled:bg-canvas/70 disabled:text-read @error('last_school_attended') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('last_school_attended') input-invalid @enderror"
                            placeholder="e.g. Columbia Saint Michael's Parish High School">
                     @error('last_school_attended')
                         <p class="field-error">{{ $message }}</p>
@@ -342,23 +390,24 @@
                     <input id="last_school_address" type="text" name="last_school_address"
                            value="{{ old('last_school_address', $patient->last_school_address) }}"
                            data-editable-field @disabled(! $basicInfoEditing)
-                           class="input disabled:bg-canvas/70 disabled:text-read @error('last_school_address') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('last_school_address') input-invalid @enderror"
                            placeholder="e.g. Poblacion, Mahinog, Camiguin">
                     @error('last_school_address')
                         <p class="field-error">{{ $message }}</p>
                     @enderror
                 </div>
             </div>
+            </fieldset>
 
             {{-- Outpatient triage, address & emergency contact --}}
-            <fieldset class="space-y-4 border-t border-hairline pt-5">
+            <fieldset class="space-y-4 border-t border-hairline pt-6">
                 <legend class="section-title">Triage, address &amp; emergency contact</legend>
 
                 <div class="grid gap-4 sm:grid-cols-3">
                     <div>
-                        <label for="blood_type" class="label">Blood type</label>
+                        <label for="blood_type" class="label">Blood type <span class="text-danger">*</span></label>
                         <select id="blood_type" name="blood_type" data-editable-field @disabled(! $basicInfoEditing)
-                                class="input font-mono disabled:bg-canvas/70 disabled:text-read @error('blood_type') input-invalid @enderror">
+                                class="input font-mono disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('blood_type') input-invalid @enderror">
                             <option value="">Not specified</option>
                             @foreach (['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] as $bloodOption)
                                 <option value="{{ $bloodOption }}" @selected(old('blood_type', $patient->blood_type) === $bloodOption)>
@@ -372,12 +421,12 @@
                     </div>
 
                     <div class="sm:col-span-2">
-                        <label for="address" class="label">Residential address</label>
+                        <label for="address" class="label">Residential address <span class="text-danger">*</span></label>
                         <input id="address" type="text" name="address"
                                value="{{ old('address', $patient->address) }}"
                                autocomplete="street-address"
                                data-editable-field @disabled(! $basicInfoEditing)
-                               class="input disabled:bg-canvas/70 disabled:text-read @error('address') input-invalid @enderror"
+                               class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('address') input-invalid @enderror"
                                placeholder="Barangay, Municipality, Province">
                         @error('address')
                             <p class="field-error">{{ $message }}</p>
@@ -387,11 +436,11 @@
 
                 <div class="grid gap-4 sm:grid-cols-3">
                     <div>
-                        <label for="emergency_contact_name" class="label">Emergency contact</label>
+                        <label for="emergency_contact_name" class="label">Emergency contact <span class="text-danger">*</span></label>
                         <input id="emergency_contact_name" type="text" name="emergency_contact_name"
                                value="{{ old('emergency_contact_name', $patient->emergency_contact_name) }}"
                                data-editable-field @disabled(! $basicInfoEditing)
-                               class="input disabled:bg-canvas/70 disabled:text-read @error('emergency_contact_name') input-invalid @enderror"
+                               class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('emergency_contact_name') input-invalid @enderror"
                                placeholder="Full name">
                         @error('emergency_contact_name')
                             <p class="field-error">{{ $message }}</p>
@@ -399,12 +448,12 @@
                     </div>
 
                     <div>
-                        <label for="emergency_contact_phone" class="label">Emergency phone</label>
+                        <label for="emergency_contact_phone" class="label">Emergency phone <span class="text-danger">*</span></label>
                         <input id="emergency_contact_phone" type="tel" name="emergency_contact_phone"
                                value="{{ old('emergency_contact_phone', $patient->emergency_contact_phone) }}"
                                inputmode="numeric" autocomplete="tel"
                                data-editable-field @disabled(! $basicInfoEditing)
-                               class="input cs-num disabled:bg-canvas/70 disabled:text-read @error('emergency_contact_phone') input-invalid @enderror"
+                               class="input cs-num disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('emergency_contact_phone') input-invalid @enderror"
                                placeholder="09XXXXXXXXX">
                         @error('emergency_contact_phone')
                             <p class="field-error">{{ $message }}</p>
@@ -412,11 +461,11 @@
                     </div>
 
                     <div>
-                        <label for="emergency_contact_relationship" class="label">Relationship</label>
+                        <label for="emergency_contact_relationship" class="label">Relationship <span class="text-danger">*</span></label>
                         <input id="emergency_contact_relationship" type="text" name="emergency_contact_relationship"
                                value="{{ old('emergency_contact_relationship', $patient->emergency_contact_relationship) }}"
                                data-editable-field @disabled(! $basicInfoEditing)
-                               class="input disabled:bg-canvas/70 disabled:text-read @error('emergency_contact_relationship') input-invalid @enderror"
+                               class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('emergency_contact_relationship') input-invalid @enderror"
                                placeholder="Parent, Spouse…">
                         @error('emergency_contact_relationship')
                             <p class="field-error">{{ $message }}</p>
@@ -459,7 +508,9 @@
     </form>
 
     {{-- Health history (Medical, Family, Personal & Social) --}}
-    <form id="health-history" method="POST" action="{{ route('profile.health-history.update') }}" class="card mt-6">
+    <form id="health-history" method="POST" action="{{ route('profile.health-history.update') }}"
+          data-edit-section data-edit-initial="{{ $healthHistoryEditing ? 'true' : 'false' }}"
+          class="card mt-6">
         @csrf
         @method('PATCH')
 
@@ -468,15 +519,28 @@
                 <x-card-title>Health history</x-card-title>
                 <p class="mt-0.5 text-xs text-meta">Shared directly with your attending physician during consultations.</p>
             </div>
-            <span class="badge badge-confirmed">Visible to physician</span>
+            <div class="flex items-center gap-2">
+                <span class="badge badge-confirmed hidden sm:inline-flex">Visible to physician</span>
+                <button type="button" data-edit-start class="btn btn-secondary btn-sm {{ $healthHistoryEditing ? 'hidden' : '' }}">
+                    <x-icon name="pencil" class="h-3.5 w-3.5" />
+                    Edit
+                </button>
+                <button type="button" data-edit-cancel data-edit-only class="btn btn-ghost btn-sm {{ $healthHistoryEditing ? '' : 'hidden' }}">
+                    Cancel
+                </button>
+                <button type="submit" data-edit-only class="btn btn-primary btn-sm {{ $healthHistoryEditing ? '' : 'hidden' }}">
+                    <x-icon name="check" class="h-3.5 w-3.5" />
+                    Save health history
+                </button>
+            </div>
         </div>
 
         <div class="card-body space-y-8">
             {{-- 1. Medical History --}}
             <fieldset id="medical-history" class="scroll-mt-20 space-y-4">
                 <legend class="section-title">Medical history</legend>
-                <p class="text-xs font-medium text-danger">
-                    *Do you have (or have you ever had) any of the following conditions? Please tick the checkbox.
+                <p class="text-sm text-read">
+                    Do you have (or have you ever had) any of the following conditions? Tick every box that applies, or leave blank if none.
                 </p>
 
                 <div class="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
@@ -484,9 +548,10 @@
                         <label for="med-{{ $key }}"
                                class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-read transition hover:bg-canvas">
                             <input id="med-{{ $key }}" type="checkbox" name="medical_conditions[]" value="{{ $key }}"
+                                   data-editable-field @disabled(! $healthHistoryEditing)
                                    @checked(in_array($key, $selectedMedical, true))
                                    @if ($key === 'others') data-toggle-reveal="#medical-others-wrap" @endif
-                                   class="h-4 w-4 shrink-0 rounded border-hairline-2 accent-brand">
+                                   class="h-4 w-4 shrink-0 rounded border-hairline-2 accent-brand disabled:opacity-75">
                             <span>{{ $label }}</span>
                         </label>
                     @endforeach
@@ -495,8 +560,9 @@
                 <div id="medical-others-wrap" class="{{ in_array('others', $selectedMedical, true) ? '' : 'hidden' }} max-w-xl">
                     <label for="medical_others" class="label">Specify other medical condition(s)</label>
                     <input id="medical_others" type="text" name="medical_others" value="{{ $medicalOthers }}"
+                           data-editable-field @disabled(! $healthHistoryEditing)
                            maxlength="500"
-                           class="input @error('medical_others') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('medical_others') input-invalid @enderror"
                            placeholder="e.g. Allergic rhinitis, GERD">
                     @error('medical_others')
                         <p class="field-error">{{ $message }}</p>
@@ -511,8 +577,8 @@
             {{-- 2. Family History --}}
             <fieldset id="family-history" class="scroll-mt-20 space-y-4 border-t border-hairline pt-6">
                 <legend class="section-title">Family history</legend>
-                <p class="text-xs font-medium text-danger">
-                    *Among your family members or blood relatives, is there a history of any of the following? Please tick the checkbox.
+                <p class="text-sm text-read">
+                    Among your family members or blood relatives, is there a history of any of the following? Tick every box that applies.
                 </p>
 
                 <div class="grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
@@ -520,9 +586,10 @@
                         <label for="fam-{{ $key }}"
                                class="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-read transition hover:bg-canvas">
                             <input id="fam-{{ $key }}" type="checkbox" name="family_conditions[]" value="{{ $key }}"
+                                   data-editable-field @disabled(! $healthHistoryEditing)
                                    @checked(in_array($key, $selectedFamily, true))
                                    @if ($key === 'others') data-toggle-reveal="#family-others-wrap" @endif
-                                   class="h-4 w-4 shrink-0 rounded border-hairline-2 accent-brand">
+                                   class="h-4 w-4 shrink-0 rounded border-hairline-2 accent-brand disabled:opacity-75">
                             <span>{{ $label }}</span>
                         </label>
                     @endforeach
@@ -531,8 +598,9 @@
                 <div id="family-others-wrap" class="{{ in_array('others', $selectedFamily, true) ? '' : 'hidden' }} max-w-xl">
                     <label for="family_others" class="label">Specify other family history</label>
                     <input id="family_others" type="text" name="family_others" value="{{ $familyOthers }}"
+                           data-editable-field @disabled(! $healthHistoryEditing)
                            maxlength="500"
-                           class="input @error('family_others') input-invalid @enderror"
+                           class="input disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error('family_others') input-invalid @enderror"
                            placeholder="e.g. Thyroid condition (mother)">
                     @error('family_others')
                         <p class="field-error">{{ $message }}</p>
@@ -547,28 +615,29 @@
             {{-- 3. Personal & Social History --}}
             <fieldset id="personal-social" class="scroll-mt-20 space-y-4 border-t border-hairline pt-6">
                 <legend class="section-title">Personal &amp; social history</legend>
-                <p class="text-xs font-medium text-danger">
-                    *Do you have (or have you ever had) any of the following? Please switch it on if yes.
+                <p class="text-sm text-read">
+                    Switch on any item that applies to you and add brief details if relevant.
                 </p>
 
-                <div class="grid gap-4 lg:grid-cols-2">
+                <div class="divide-y divide-hairline overflow-hidden rounded-md border border-hairline bg-canvas/45">
                     @foreach (\App\Support\PatientIntake::PERSONAL_SOCIAL_QUESTIONS as $key => $question)
                         @php
                             $savedEntry = $personalSocialSaved[$key] ?? [];
                             $isEnabled = (bool) old("personal_social.{$key}.enabled", $savedEntry['enabled'] ?? false);
                             $detailValue = old("personal_social.{$key}.details", $savedEntry['details'] ?? '');
                         @endphp
-                        <div class="rounded-lg border border-hairline bg-canvas/55 p-4">
+                        <div class="p-4">
                             <div class="flex items-start gap-3">
                                 <label for="ps-{{ $key }}" class="relative mt-0.5 inline-flex shrink-0 cursor-pointer items-center">
                                     <input type="hidden" name="personal_social[{{ $key }}][enabled]" value="0">
                                     <input id="ps-{{ $key }}" type="checkbox"
                                            name="personal_social[{{ $key }}][enabled]" value="1"
                                            role="switch"
+                                           data-editable-field @disabled(! $healthHistoryEditing)
                                            data-toggle-reveal="#ps-detail-{{ $key }}"
                                            @checked($isEnabled)
                                            class="peer sr-only">
-                                    <span class="h-6 w-11 rounded-full bg-hairline-2 transition-colors after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-xs after:transition-transform peer-checked:bg-brand peer-checked:after:translate-x-5 peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2"></span>
+                                    <span class="h-6 w-11 rounded-full bg-control-border transition-colors after:absolute after:top-0.5 after:left-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow-xs after:transition-transform peer-checked:bg-brand peer-checked:after:translate-x-5 peer-disabled:opacity-70 peer-focus-visible:ring-2 peer-focus-visible:ring-brand peer-focus-visible:ring-offset-2"></span>
                                 </label>
                                 <label for="ps-{{ $key }}" class="cursor-pointer text-sm leading-snug text-bright">
                                     {{ $question['label'] }}
@@ -580,8 +649,9 @@
                                 <input id="ps-details-input-{{ $key }}" type="text"
                                        name="personal_social[{{ $key }}][details]"
                                        value="{{ $detailValue }}"
+                                       data-editable-field @disabled(! $healthHistoryEditing)
                                        maxlength="500"
-                                       class="input bg-surface text-sm @error("personal_social.{$key}.details") input-invalid @enderror"
+                                       class="input bg-surface text-sm disabled:border-hairline/75 disabled:bg-surface-subtle/80 disabled:text-bright @error("personal_social.{$key}.details") input-invalid @enderror"
                                        placeholder="{{ $question['placeholder'] }}">
                                 @error("personal_social.{$key}.details")
                                     <p class="field-error">{{ $message }}</p>
@@ -593,7 +663,10 @@
             </fieldset>
         </div>
 
-        <div class="border-t border-hairline px-5 py-4">
+        <div data-edit-only class="flex items-center justify-end gap-2 border-t border-hairline px-5 py-4 {{ $healthHistoryEditing ? '' : 'hidden' }}">
+            <button type="button" data-edit-cancel class="btn btn-secondary">
+                Cancel
+            </button>
             <button type="submit" class="btn btn-primary">
                 <x-icon name="check" class="h-4 w-4" />
                 Save health history
@@ -696,7 +769,7 @@
                 </ul>
             @else
                 <div class="p-6">
-                    <x-empty icon="document" title="No reference files uploaded yet."
+                    <x-empty icon="document" title="No reference files uploaded yet"
                              description="Upload lab results, referrals, or photos so your doctor can view them right inside your chart." />
                 </div>
             @endif
