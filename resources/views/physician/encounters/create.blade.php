@@ -6,6 +6,7 @@
     <x-page-header title="New consultation"
                    description="{{ $appointment->appointment_date->isoFormat('dddd, MMM D, YYYY') }} · {{ date('g:i A', strtotime($appointment->start_time)) }} – {{ date('g:i A', strtotime($appointment->end_time)) }} · Queue #{{ $appointment->queue_number }}">
         <x-slot:actions>
+            <x-patient-visit-badge :patient="$patient" />
             <span class="badge badge-{{ $appointment->status }}">{{ \Illuminate\Support\Str::headline($appointment->status) }}</span>
         </x-slot:actions>
     </x-page-header>
@@ -21,6 +22,15 @@
                     </li>
                 @endforeach
             </ul>
+        </x-alert>
+    @endif
+
+    @php
+        $reportedAllergy = \App\Support\PatientIntake::reportedAllergy($patient->personal_social_history);
+    @endphp
+    @if ($reportedAllergy !== null)
+        <x-alert type="warning" class="mb-5" title="Patient-reported food / drug allergy">
+            <p class="text-xs">{{ $reportedAllergy }}</p>
         </x-alert>
     @endif
 
