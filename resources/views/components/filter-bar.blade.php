@@ -20,7 +20,7 @@
         @if (count($chips) > 0)
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-hairline bg-surface-subtle/60 px-4 py-2">
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-mono text-[10px] font-semibold tracking-wider text-meta uppercase">Active</span>
+                    <span class="font-mono text-xs font-semibold tracking-wide text-meta uppercase">Active</span>
 
                     @foreach ($chips as $chip)
                         <a href="{{ $chip['url'] }}"
