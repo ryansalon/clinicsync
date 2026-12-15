@@ -17,7 +17,7 @@
 @section('content')
     <x-page-header title="My availability" description="Post the days you see patients and set how many patients you can cater in a day.">
         <x-slot:actions>
-            <button type="button" class="btn btn-primary w-full lg:w-auto" data-dialog-open="availability-dialog">
+            <button type="button" class="btn btn-primary w-full sm:w-auto" data-dialog-open="availability-dialog">
                 <x-icon name="plus" class="h-4 w-4" />
                 Add availability
             </button>
@@ -116,7 +116,7 @@
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="card lg:col-span-2">
             <div class="card-header">
-                <h2 class="text-sm font-semibold tracking-tight text-bright">Daily patient limit</h2>
+                <h2 class="text-base font-semibold tracking-[-0.015em] text-bright">Daily patient limit</h2>
             </div>
             <div class="card-body">
                 @php
@@ -187,7 +187,7 @@
     <div class="card mt-6">
         <div class="card-header flex items-center justify-between gap-2">
             <h2 class="text-sm font-semibold tracking-tight text-bright">Posted availability</h2>
-            <span class="chip cs-num font-mono text-[11px]">
+            <span class="chip cs-num font-mono text-xs">
                 <x-icon name="calendar" class="h-3.5 w-3.5 text-meta" />
                 {{ $schedules->count() }} window{{ $schedules->count() === 1 ? '' : 's' }}
             </span>
