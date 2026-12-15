@@ -47,7 +47,7 @@
                     </span>
                     <div class="min-w-0 leading-tight">
                         <p class="truncate text-sm font-bold tracking-tight text-bright">ClinicSync</p>
-                        <p class="truncate font-mono text-[10px] tracking-wider text-meta uppercase">CPSC Clinic</p>
+                        <p class="truncate font-mono text-xs tracking-wide text-meta uppercase">CPSC Clinic</p>
                     </div>
                 </div>
                 <button type="button"
@@ -133,9 +133,9 @@
             </nav>
 
             {{-- Compact clinic operating hours inside rail footer --}}
-            <div class="mx-3 mb-2 rounded-md border border-hairline bg-canvas/85 px-3 py-2 text-[11px] text-meta">
-                <p class="font-mono text-[10px] font-semibold tracking-wider text-brand uppercase">Clinic Desk</p>
-                <p class="mt-0.5 cs-num font-mono text-[11px] text-read">Mon–Sat · 08:00–17:00</p>
+            <div class="mx-3 mb-2 rounded-md border border-hairline bg-canvas/90 px-3 py-2 text-xs text-meta">
+                <p class="font-mono text-xs font-semibold tracking-wide text-brand uppercase">Clinic Desk</p>
+                <p class="mt-0.5 cs-num font-mono text-xs text-read">Mon–Sat · 8:00 AM – 5:00 PM</p>
             </div>
 
             {{-- Signed-in user --}}
@@ -176,7 +176,7 @@
                     </span>
                     <div class="hidden min-w-0 items-center gap-2 md:inline-flex">
                         <span class="text-meta">CPSC Outpatient Clinic</span>
-                        <span class="text-hairline-2" aria-hidden="true">/</span>
+                        <span class="text-meta" aria-hidden="true">/</span>
                         <span class="truncate font-semibold text-bright">@yield('title', 'Workspace')</span>
                     </div>
                 </div>
@@ -227,15 +227,7 @@
                                         'appointment_reminder' => 'Appointment reminder',
                                         default => 'Notification',
                                     };
-                                    $appointmentId = $notification->data['appointment_id'] ?? null;
-                                    $notificationUrl = null;
-                                    if ($appointmentId && auth()->user()->hasRole('patient')) {
-                                        $notificationUrl = route('patient.appointments.show', $appointmentId);
-                                    } elseif (auth()->user()->hasAnyRole('administrator|receptionist')) {
-                                        $notificationUrl = route('admin.queue.index');
-                                    } elseif (auth()->user()->hasRole('physician')) {
-                                        $notificationUrl = route('physician.dashboard');
-                                    }
+                                    $notificationUrl = route('notifications.open', $notification);
                                 @endphp
                                 <div class="flex items-start gap-3 rounded-md px-3 py-2.5 transition hover:bg-canvas {{ $isUnread ? 'bg-brand-tint/60' : '' }}">
                                     <span class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full {{ $isUnread ? 'bg-brand text-white' : 'bg-surface-subtle text-meta' }}">
@@ -243,19 +235,19 @@
                                     </span>
                                     @if ($notificationUrl)
                                         <a href="{{ $notificationUrl }}" class="group min-w-0 flex-1 focus:outline-none focus-visible:underline">
-                                            <p class="font-mono text-[10px] font-semibold tracking-wider text-meta uppercase transition group-hover:text-brand">{{ $notificationTitle }}</p>
+                                            <p class="font-mono text-xs font-semibold tracking-wide text-meta uppercase transition group-hover:text-brand">{{ $notificationTitle }}</p>
                                             <p class="mt-0.5 text-sm break-words text-read transition group-hover:text-bright">
                                                 {{ $notification->data['message'] ?? 'Notification' }}
                                             </p>
-                                            <p class="mt-1 text-[11px] text-meta">{{ $notification->created_at->diffForHumans() }}</p>
+                                            <p class="mt-1 text-xs text-meta">{{ $notification->created_at->diffForHumans() }}</p>
                                         </a>
                                     @else
                                         <div class="min-w-0 flex-1">
-                                            <p class="font-mono text-[10px] font-semibold tracking-wider text-meta uppercase">{{ $notificationTitle }}</p>
+                                            <p class="font-mono text-xs font-semibold tracking-wide text-meta uppercase">{{ $notificationTitle }}</p>
                                             <p class="mt-0.5 text-sm break-words text-read">
                                                 {{ $notification->data['message'] ?? 'Notification' }}
                                             </p>
-                                            <p class="mt-1 text-[11px] text-meta">{{ $notification->created_at->diffForHumans() }}</p>
+                                            <p class="mt-1 text-xs text-meta">{{ $notification->created_at->diffForHumans() }}</p>
                                         </div>
                                     @endif
                                     @if ($isUnread)
@@ -306,7 +298,7 @@
                     </div>
                 </div>
 
-                <span class="chip hidden lg:inline-flex cs-num font-mono text-[11px]">
+                <span class="chip hidden lg:inline-flex cs-num font-mono text-xs">
                     <x-icon name="calendar" class="h-3.5 w-3.5 text-meta" />
                     {{ now()->isoFormat('ddd, MMM D, YYYY') }}
                 </span>
