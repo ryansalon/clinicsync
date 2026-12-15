@@ -21,6 +21,7 @@
 
     @php
         $activeAllergies = $allergies->where('is_active', true);
+        $reportedAllergy = \App\Support\PatientIntake::reportedAllergy($patient->personal_social_history);
         $intakeMedical = \App\Support\PatientIntake::selectedLabels($patient->medical_history_intake, \App\Support\PatientIntake::MEDICAL_CONDITIONS);
         $intakeFamily = \App\Support\PatientIntake::selectedLabels($patient->family_history_intake, \App\Support\PatientIntake::FAMILY_CONDITIONS);
         $intakePersonalSocial = \App\Support\PatientIntake::activePersonalSocial($patient->personal_social_history);
@@ -40,13 +41,22 @@
         </x-alert>
     @endif
 
+    @if ($reportedAllergy !== null)
+        <x-alert type="warning" class="mb-5" title="Patient-reported food / drug allergy">
+            <p class="text-sm">{{ $reportedAllergy }}</p>
+        </x-alert>
+    @endif
+
     {{-- Clinical identity ledger --}}
     <section class="card overflow-hidden">
         <div class="card-header flex flex-wrap items-center justify-between gap-2">
             <x-card-title>Patient profile</x-card-title>
-            <span class="cs-num font-mono text-xs font-semibold text-brand">
-                Record #{{ $patient->patient_number }}
-            </span>
+            <div class="flex flex-wrap items-center gap-2">
+                <x-patient-visit-badge :patient="$patient" />
+                <span class="cs-num font-mono text-xs font-semibold text-brand">
+                    Record #{{ $patient->patient_number }}
+                </span>
+            </div>
         </div>
         <div class="card-body p-0">
             <dl class="grid grid-cols-2 divide-y divide-hairline sm:grid-cols-4 sm:divide-x">
