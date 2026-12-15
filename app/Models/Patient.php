@@ -101,4 +101,114 @@ class Patient extends Model
     {
         return $this->date_of_birth?->age;
     }
+
+    /**
+     * Required profile sections/fields that are still blank on the patient's intake record.
+     *
+     * @return list<string>
+     */
+    public function missingProfileFields(): array
+    {
+        $missing = [];
+        $user = $this->relationLoaded('user') ? $this->user : $this->user()->first();
+
+        $requiredFields = [
+            'first_name' => 'First name',
+            'last_name' => 'Last name',
+            'date_of_birth' => 'Date of birth',
+            'sex' => 'Gender',
+            'nationality' => 'Nationality',
+            'civil_status' => 'Civil status',
+            'religion' => 'Religion',
+            'person_type' => 'Person type',
+            'designation_year_level' => 'Designation / Year level',
+            'campus' => 'Campus',
+            'department' => 'Department',
+            'last_school_attended' => 'Name of school last attended',
+            'last_school_address' => 'Address of school last attended',
+            'blood_type' => 'Blood type',
+            'address' => 'Residential address',
+            'emergency_contact_name' => 'Emergency contact name',
+            'emergency_contact_phone' => 'Emergency contact phone',
+            'emergency_contact_relationship' => 'Emergency contact relationship',
+        ];
+
+        foreach ($requiredFields as $attribute => $label) {
+            if (blank($this->{$attribute})) {
+                $missing[] = $label;
+            }
+        }
+
+        if (blank($user?->phone)) {
+            $missing[] = 'Contact number';
+        }
+
+        if ($this->brothers_count === null) {
+            $missing[] = 'No. of brothers';
+        }
+
+        if ($this->sisters_count === null) {
+            $missing[] = 'No. of sisters';
+        }
+
+        if (! $this->hasCompletedHealthHistory()) {
+            $missing[] = 'Health history (Medical, Family & Personal/Social)';
+        }
+
+        return $missing;
+    }
+
+    public function hasCompletedHealthHistory(): bool
+    {
+        return $this->medical_history_intake !== null
+            && $this->family_history_intake !== null
+            && $this->personal_social_history !== null;
+    }
+
+    public function hasCompletedBasicInfo(): bool
+    {
+        $missing = $this->missingProfileFields();
+
+        return $missing === []
+            || $missing === ['Health history (Medical, Family & Personal/Social)'];
+    }
+
+    public function hasCompletedProfile(): bool
+    {
+        return $this->missingProfileFields() === [];
+    }
+
+    /**
+     * Whether the patient already has prior completed clinic visits or consultations.
+     */
+    public function isReturning(): bool
+    {
+        $encountersCount = $this->getAttribute('encounters_count');
+        $completedCount = $this->getAttribute('completed_appointments_count');
+
+        if ($encountersCount !== null || $completedCount !== null) {
+            return ((int) $encountersCount) > 0 || ((int) $completedCount) > 0;
+        }
+
+        return $this->encounters()->exists()
+            || $this->appointments()->where('status', Appointment::STATUS_COMPLETED)->exists();
+    }
+
+    /**
+     * New patients must finish their full profile intake before booking their first appointment;
+     * returning patients with prior visits can book directly.
+     */
+    public function requiresProfileCompletionBeforeBooking(): bool
+    {
+        if ($this->isReturning()) {
+            return false;
+        }
+
+        return ! $this->hasCompletedProfile();
+    }
+
+    public function visitStatusLabel(): string
+    {
+        return $this->isReturning() ? 'Returning' : 'Newcomer';
+    }
 }
