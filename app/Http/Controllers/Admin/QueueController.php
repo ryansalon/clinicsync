@@ -12,6 +12,7 @@ use App\Models\Physician;
 use App\Models\User;
 use App\Services\AppointmentService;
 use App\Services\AuditLogger;
+use App\Services\PhysicianAvailability;
 use App\Services\SequenceGenerator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -24,7 +25,10 @@ use Illuminate\View\View;
 
 class QueueController extends Controller
 {
-    public function __construct(private readonly AppointmentService $appointments) {}
+    public function __construct(
+        private readonly AppointmentService $appointments,
+        private readonly PhysicianAvailability $availability,
+    ) {}
 
     /**
      * Unified daily queue: online bookings and physical walk-ins together.
@@ -40,7 +44,16 @@ class QueueController extends Controller
 
         $query = Appointment::query()
             ->forDate($date)
-            ->with(['patient.user', 'physician.user', 'encounter'])
+            ->with([
+                'patient' => fn ($q) => $q
+                    ->with('user')
+                    ->withCount([
+                        'encounters',
+                        'appointments as completed_appointments_count' => fn ($a) => $a->where('status', Appointment::STATUS_COMPLETED),
+                    ]),
+                'physician.user',
+                'encounter',
+            ])
             ->orderBy('queue_number');
 
         if ($physicianId !== null && $physicianId !== '') {
@@ -49,6 +62,10 @@ class QueueController extends Controller
 
         $queue = $query->get();
         $physicians = Physician::cachedRoster();
+        $clinicStatus = $this->availability->liveStatusForClinic($physicians);
+        $isViewingToday = $date === now()->toDateString();
+        $isOutsideHoursToday = $isViewingToday && ! $clinicStatus['is_active_now'];
+        $visibleQueue = $isOutsideHoursToday ? collect() : $queue;
 
         $bookedCounts = Appointment::query()
             ->forDate($date)
@@ -77,18 +94,23 @@ class QueueController extends Controller
         $viewData = [
             'date' => $date,
             'physicianId' => $physicianId === '' ? null : $physicianId,
-            'queue' => $queue,
+            'queue' => $visibleQueue,
             'physicians' => $physicians,
             'physicianCapacity' => $physicianCapacity,
+            'clinicStatus' => $clinicStatus,
+            'isOutsideHoursToday' => $isOutsideHoursToday,
+            'upcomingMonths' => $this->appointments->upcomingByMonth(
+                $physicianId !== null && $physicianId !== '' ? (int) $physicianId : null,
+            ),
             'nextPatientNumber' => $nextPatientNumber,
-            'currentlyCalled' => $queue->where('status', Appointment::STATUS_CONFIRMED)
+            'currentlyCalled' => $visibleQueue->where('status', Appointment::STATUS_CONFIRMED)
                 ->filter(fn (Appointment $item) => $item->called_at !== null)
                 ->values(),
-            'pending' => $queue->where('status', Appointment::STATUS_PENDING)->count(),
-            'confirmed' => $queue->where('status', Appointment::STATUS_CONFIRMED)->count(),
+            'pending' => $visibleQueue->where('status', Appointment::STATUS_PENDING)->count(),
+            'confirmed' => $visibleQueue->where('status', Appointment::STATUS_CONFIRMED)->count(),
             'completed' => $queue->where('status', Appointment::STATUS_COMPLETED)->count(),
             'noShow' => $queue->where('status', Appointment::STATUS_NO_SHOW)->count(),
-            'waiting' => $queue->whereIn('status', [Appointment::STATUS_PENDING, Appointment::STATUS_CONFIRMED]),
+            'waiting' => $visibleQueue->whereIn('status', [Appointment::STATUS_PENDING, Appointment::STATUS_CONFIRMED]),
             'walkIns' => $queue->where('source', 'walk_in')->count(),
         ];
 
