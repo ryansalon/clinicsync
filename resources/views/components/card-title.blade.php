@@ -3,7 +3,7 @@
 ])
 
 <div>
-    <h2 {{ $attributes->merge(['class' => 'text-sm font-semibold tracking-tight text-bright']) }}>
+    <h2 {{ $attributes->merge(['class' => 'text-base font-semibold tracking-[-0.015em] text-bright']) }}>
         {{ $slot }}
     </h2>
     @if ($description)
